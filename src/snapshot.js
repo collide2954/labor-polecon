@@ -1,5 +1,5 @@
 export default {
-  "generated": "2026-11-08T13:19:47.819Z",
+  "generated": "2026-11-15T13:54:03.339Z",
   "bls": {
     "CUUR0000SA0": {
       "title": "All items in U.S. city average, all urban consumers, not seasonally adjusted",
@@ -460,8 +460,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 336.94
+        "period": "M10",
+        "value": 337.511
       }
     },
     "CWUR0000SA0": {
@@ -923,8 +923,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 330.654
+        "period": "M10",
+        "value": 331.147
       }
     },
     "CUUR0000SEHA": {
@@ -1386,8 +1386,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 450.402
+        "period": "M10",
+        "value": 451.486
       }
     },
     "CUUR0000SAM": {
@@ -1761,8 +1761,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 593.651
+        "period": "M10",
+        "value": 595.467
       }
     },
     "CEU3000000007": {
@@ -3755,8 +3755,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 321.758
+        "period": "M10",
+        "value": 322.876
       }
     },
     "WSU100": {
@@ -4082,8 +4082,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 5
+        "period": "M10",
+        "value": 1
       }
     },
     "WSU010": {
@@ -4409,8 +4409,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 21.6
+        "period": "M10",
+        "value": 95
       }
     },
     "WSU001": {
@@ -4736,8 +4736,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 169.4
+        "period": "M10",
+        "value": 149.6
       }
     },
     "WSU002": {
@@ -10924,8 +10924,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 9.85
+        "period": "M10",
+        "value": 9.89
       }
     },
     "LNU04023621": {
@@ -15042,8 +15042,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 4.482
+        "period": "M10",
+        "value": 4.454
       }
     },
     "CUUR0000SEEB": {
@@ -15245,8 +15245,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 938.353
+        "period": "M10",
+        "value": 939.783
       }
     },
     "APU000072610": {
@@ -15444,8 +15444,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 0.196
+        "period": "M10",
+        "value": 0.19
       }
     },
     "LEU0252881500": {
@@ -17032,8 +17032,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 2.272
+        "period": "M10",
+        "value": 2.32
       }
     },
     "APU0000702111": {
@@ -17227,8 +17227,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 1.83
+        "period": "M10",
+        "value": 1.861
       }
     },
     "APU0000706111": {
@@ -17422,8 +17422,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 2.064
+        "period": "M10",
+        "value": 2.026
       }
     },
     "APU0000711211": {
@@ -17613,8 +17613,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 0.656
+        "period": "M10",
+        "value": 0.655
       }
     },
     "APU0000717311": {
@@ -17788,8 +17788,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 9.332
+        "period": "M10",
+        "value": 9.249
       }
     },
     "APU0000701111": {
@@ -17983,8 +17983,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 0.545
+        "period": "M10",
+        "value": 0.536
       }
     },
     "LUU0204899600": {
@@ -18878,8 +18878,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 6.792
+        "period": "M10",
+        "value": 6.755
       }
     },
     "LNU02026619": {
@@ -20121,8 +20121,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 4.106
+        "period": "M10",
+        "value": 4.101
       }
     },
     "LEU0252911200": {
