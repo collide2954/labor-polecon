@@ -1,5 +1,5 @@
 export default {
-  "generated": "2026-11-15T13:54:03.339Z",
+  "generated": "2026-11-22T14:30:50.903Z",
   "bls": {
     "CUUR0000SA0": {
       "title": "All items in U.S. city average, all urban consumers, not seasonally adjusted",
@@ -21066,6 +21066,10 @@ export default {
         ],
         [
           2024,
+          2.3
+        ],
+        [
+          2025,
           2.3
         ]
       ],
@@ -53104,34 +53108,34 @@ export default {
     ]
   },
   "troops": {
-    "report": "August 2026",
-    "asOf": "August 31, 2026",
-    "home": 1175538,
-    "overseas": 176410,
+    "report": "September 2026",
+    "asOf": "September 30, 2026",
+    "home": 1172769,
+    "overseas": 178453,
     "countries": [
       [
         "JAPAN",
-        56122
+        56601
       ],
       [
         "GERMANY",
-        37561
+        37479
       ],
       [
         "KOREA, SOUTH",
-        22574
+        22332
       ],
       [
         "ITALY",
-        12903
+        12919
       ],
       [
         "UNITED KINGDOM",
-        10317
+        10372
       ],
       [
         "GUAM",
-        7072
+        7086
       ],
       [
         "SPAIN",
@@ -53139,195 +53143,191 @@ export default {
       ],
       [
         "BAHRAIN",
-        2871
+        2862
       ],
       [
         "TURKEY",
-        1637
+        1623
       ],
       [
         "BELGIUM",
-        1119
+        1108
       ],
       [
         "PUERTO RICO",
-        693
+        691
       ],
       [
         "CUBA",
-        570
+        595
       ],
       [
         "GREECE",
-        477
+        491
       ],
       [
         "KUWAIT",
-        432
+        441
       ],
       [
         "NETHERLANDS",
-        413
+        419
       ],
       [
         "POLAND",
-        390
+        393
       ],
       [
         "HONDURAS",
-        357
+        356
       ],
       [
         "AUSTRALIA",
-        320
+        337
       ],
       [
         "BRITISH INDIAN OCEAN TERRITORY",
-        278
-      ],
-      [
-        "SINGAPORE",
-        268
+        270
       ],
       [
         "SAUDI ARABIA",
-        261
+        267
+      ],
+      [
+        "SINGAPORE",
+        267
       ],
       [
         "PORTUGAL",
-        248
+        245
       ],
       [
         "CANADA",
-        163
+        161
       ],
       [
         "EGYPT",
-        159
-      ],
-      [
-        "QATAR",
-        150
+        158
       ],
       [
         "GREENLAND",
-        142
+        144
       ],
       [
         "ROMANIA",
-        128
+        131
       ],
       [
         "UNITED ARAB EMIRATES",
-        125
+        123
+      ],
+      [
+        "QATAR",
+        110
       ],
       [
         "THAILAND",
-        105
+        109
       ],
       [
         "MEXICO",
-        98
+        101
       ],
       [
         "ISRAEL",
-        96
+        98
       ],
       [
         "JORDAN",
-        86
+        83
       ],
       [
         "NORWAY",
-        81
-      ],
-      [
-        "FRANCE",
-        78
+        82
       ],
       [
         "HUNGARY",
-        76
+        79
       ],
       [
         "BAHAMAS, THE",
-        72
+        75
+      ],
+      [
+        "FRANCE",
+        75
       ],
       [
         "PAKISTAN",
-        68
+        69
       ],
       [
         "COLOMBIA",
-        65
+        63
       ],
       [
         "CHINA",
-        60
-      ],
-      [
-        "BRAZIL",
-        57
+        61
       ],
       [
         "EL SALVADOR",
-        57
+        61
       ],
       [
         "INDIA",
-        54
+        59
+      ],
+      [
+        "BRAZIL",
+        58
       ],
       [
         "PHILIPPINES",
-        48
+        49
       ],
       [
         "SOUTH AFRICA",
         44
       ],
       [
+        "TAIWAN",
+        42
+      ],
+      [
+        "PERU",
+        41
+      ],
+      [
         "KENYA",
         40
       ],
       [
-        "PERU",
-        40
-      ],
-      [
-        "TAIWAN",
-        40
-      ],
-      [
-        "CHILE",
+        "VIRGIN ISLANDS, U.S.",
         38
       ],
       [
-        "VIRGIN ISLANDS, U.S.",
+        "CHILE",
         37
       ],
       [
-        "VIETNAM",
-        34
+        "NIGERIA",
+        35
       ],
       [
-        "NIGERIA",
+        "VIETNAM",
         33
       ],
       [
         "RUSSIA",
-        29
-      ],
-      [
-        "KAZAKHSTAN",
-        28
+        32
       ],
       [
         "MOROCCO",
-        28
+        31
       ],
       [
-        "PANAMA",
-        28
+        "KAZAKHSTAN",
+        29
       ],
       [
         "ARGENTINA",
@@ -53342,31 +53342,31 @@ export default {
         26
       ],
       [
-        "TUNISIA",
-        26
+        "BULGARIA",
+        25
+      ],
+      [
+        "FINLAND",
+        25
       ],
       [
         "GEORGIA",
         25
       ],
       [
-        "FINLAND",
+        "PANAMA",
+        25
+      ],
+      [
+        "TUNISIA",
+        25
+      ],
+      [
+        "AUSTRIA",
         23
       ],
       [
         "UKRAINE",
-        23
-      ],
-      [
-        "AUSTRIA",
-        22
-      ],
-      [
-        "BULGARIA",
-        22
-      ],
-      [
-        "GHANA",
         22
       ],
       [
@@ -53378,7 +53378,19 @@ export default {
         20
       ],
       [
-        "DOMINICAN REPUBLIC",
+        "DJIBOUTI",
+        20
+      ],
+      [
+        "ESTONIA",
+        20
+      ],
+      [
+        "GHANA",
+        20
+      ],
+      [
+        "LEBANON",
         20
       ],
       [
@@ -53386,19 +53398,11 @@ export default {
         20
       ],
       [
+        "SENEGAL",
+        20
+      ],
+      [
         "COTE DIVOIRE",
-        19
-      ],
-      [
-        "DJIBOUTI",
-        19
-      ],
-      [
-        "ESTONIA",
-        19
-      ],
-      [
-        "LEBANON",
         19
       ],
       [
@@ -53406,11 +53410,15 @@ export default {
         19
       ],
       [
+        "SWITZERLAND",
+        19
+      ],
+      [
         "BOTSWANA",
         18
       ],
       [
-        "CHAD",
+        "DOMINICAN REPUBLIC",
         18
       ],
       [
@@ -53422,31 +53430,39 @@ export default {
         18
       ],
       [
-        "LITHUANIA",
-        18
-      ],
-      [
         "MARSHALL ISLANDS",
         18
       ],
       [
+        "CHAD",
+        17
+      ],
+      [
+        "HAITI",
+        17
+      ],
+      [
+        "HONG KONG",
+        17
+      ],
+      [
+        "LITHUANIA",
+        17
+      ],
+      [
         "SLOVAKIA",
-        18
-      ],
-      [
-        "SWITZERLAND",
-        18
-      ],
-      [
-        "ETHIOPIA",
         17
       ],
       [
-        "SENEGAL",
+        "SWEDEN",
         17
       ],
       [
-        "BURMA",
+        "BOSNIA AND HERZEGOVINA",
+        16
+      ],
+      [
+        "BURKINA FASO",
         16
       ],
       [
@@ -53454,55 +53470,47 @@ export default {
         16
       ],
       [
-        "HONG KONG",
-        16
-      ],
-      [
         "SERBIA",
         16
       ],
       [
-        "SRI LANKA",
+        "TANZANIA",
         16
-      ],
-      [
-        "SWEDEN",
-        16
-      ],
-      [
-        "TURKMENISTAN",
-        16
-      ],
-      [
-        "ARMENIA",
-        15
-      ],
-      [
-        "BOSNIA AND HERZEGOVINA",
-        15
       ],
       [
         "CZECHIA",
         15
       ],
       [
-        "LAOS",
+        "ETHIOPIA",
         15
       ],
       [
-        "TANZANIA",
+        "MALI",
         15
       ],
       [
-        "BARBADOS",
-        14
+        "MOZAMBIQUE",
+        15
       ],
       [
-        "BURKINA FASO",
-        14
+        "SRI LANKA",
+        15
       ],
       [
-        "CENTRAL AFRICAN REPUBLIC",
+        "TURKMENISTAN",
+        15
+      ],
+      [
+        "UGANDA",
+        15
+      ],
+      [
+        "UZBEKISTAN",
+        15
+      ],
+      [
+        "ARMENIA",
         14
       ],
       [
@@ -53510,27 +53518,35 @@ export default {
         14
       ],
       [
-        "COSTA RICA",
-        14
-      ],
-      [
         "CROATIA",
         14
       ],
       [
-        "HAITI",
+        "LAOS",
         14
       ],
       [
-        "MALI",
-        14
-      ],
-      [
-        "UZBEKISTAN",
+        "PAPUA NEW GUINEA",
         14
       ],
       [
         "ALGERIA",
+        13
+      ],
+      [
+        "BURMA",
+        13
+      ],
+      [
+        "CENTRAL AFRICAN REPUBLIC",
+        13
+      ],
+      [
+        "COSTA RICA",
+        13
+      ],
+      [
+        "JAMAICA",
         13
       ],
       [
@@ -53542,7 +53558,7 @@ export default {
         13
       ],
       [
-        "MOZAMBIQUE",
+        "MALTA",
         13
       ],
       [
@@ -53550,7 +53566,7 @@ export default {
         13
       ],
       [
-        "PAPUA NEW GUINEA",
+        "NIGER",
         13
       ],
       [
@@ -53558,11 +53574,11 @@ export default {
         13
       ],
       [
-        "TAJIKISTAN",
+        "RWANDA",
         13
       ],
       [
-        "UGANDA",
+        "TAJIKISTAN",
         13
       ],
       [
@@ -53570,15 +53586,7 @@ export default {
         13
       ],
       [
-        "ZAMBIA",
-        13
-      ],
-      [
-        "BANGLADESH",
-        12
-      ],
-      [
-        "JAMAICA",
+        "BOLIVIA",
         12
       ],
       [
@@ -53590,10 +53598,6 @@ export default {
         12
       ],
       [
-        "MALTA",
-        12
-      ],
-      [
         "MAURITANIA",
         12
       ],
@@ -53602,11 +53606,11 @@ export default {
         12
       ],
       [
-        "NIGER",
+        "SOUTH SUDAN",
         12
       ],
       [
-        "RWANDA",
+        "ZAMBIA",
         12
       ],
       [
@@ -53614,7 +53618,15 @@ export default {
         12
       ],
       [
-        "ANGOLA",
+        "AZERBAIJAN",
+        11
+      ],
+      [
+        "BANGLADESH",
+        11
+      ],
+      [
+        "BARBADOS",
         11
       ],
       [
@@ -53630,11 +53642,19 @@ export default {
         11
       ],
       [
+        "GUINEA",
+        11
+      ],
+      [
         "GUYANA",
         11
       ],
       [
         "KOSOVO",
+        11
+      ],
+      [
+        "LIBERIA",
         11
       ],
       [
@@ -53646,23 +53666,7 @@ export default {
         11
       ],
       [
-        "SOUTH SUDAN",
-        11
-      ],
-      [
-        "TOGO",
-        11
-      ],
-      [
-        "ALBANIA",
-        10
-      ],
-      [
-        "AZERBAIJAN",
-        10
-      ],
-      [
-        "BOLIVIA",
+        "ANGOLA",
         10
       ],
       [
@@ -53670,19 +53674,27 @@ export default {
         10
       ],
       [
-        "GUINEA",
-        10
-      ],
-      [
         "IRELAND",
         10
       ],
       [
-        "LIBERIA",
+        "SLOVENIA",
         10
       ],
       [
+        "ALBANIA",
+        9
+      ],
+      [
+        "BENIN",
+        9
+      ],
+      [
         "CONGO (BRAZZAVILLE)",
+        9
+      ],
+      [
+        "NAMIBIA",
         9
       ],
       [
@@ -53690,11 +53702,15 @@ export default {
         9
       ],
       [
-        "SLOVENIA",
+        "TOGO",
         9
       ],
       [
-        "BENIN",
+        "TRINIDAD AND TOBAGO",
+        9
+      ],
+      [
+        "BELIZE",
         8
       ],
       [
@@ -53702,19 +53718,11 @@ export default {
         8
       ],
       [
-        "NAMIBIA",
-        8
-      ],
-      [
-        "TRINIDAD AND TOBAGO",
-        8
-      ],
-      [
-        "BELIZE",
-        7
-      ],
-      [
         "LUXEMBOURG",
+        8
+      ],
+      [
+        "MONTENEGRO",
         7
       ],
       [
@@ -53730,7 +53738,7 @@ export default {
         5
       ],
       [
-        "MONTENEGRO",
+        "YEMEN",
         5
       ],
       [
@@ -53739,18 +53747,10 @@ export default {
       ],
       [
         "BRITISH ATLANTIC OCEAN TERRITORY",
-        4
-      ],
-      [
-        "YEMEN",
-        4
-      ],
-      [
-        "MICRONESIA, FEDERATED STATES OF",
         3
       ],
       [
-        "SAMOA",
+        "MICRONESIA, FEDERATED STATES OF",
         3
       ],
       [
@@ -53762,15 +53762,23 @@ export default {
         2
       ],
       [
-        "ICELAND",
-        2
-      ],
-      [
         "MAURITIUS",
         2
       ],
       [
+        "SAMOA",
+        2
+      ],
+      [
+        "SOMALIA",
+        2
+      ],
+      [
         "BRUNEI",
+        1
+      ],
+      [
+        "ICELAND",
         1
       ],
       [
@@ -53779,10 +53787,6 @@ export default {
       ],
       [
         "PALAU",
-        1
-      ],
-      [
-        "SOMALIA",
         1
       ],
       [
