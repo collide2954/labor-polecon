@@ -1,5 +1,5 @@
 export default {
-  "generated": "2026-11-22T14:30:50.903Z",
+  "generated": "2026-11-29T15:29:57.775Z",
   "bls": {
     "CUUR0000SA0": {
       "title": "All items in U.S. city average, all urban consumers, not seasonally adjusted",
