@@ -1,5 +1,5 @@
 export default {
-  "generated": "2026-11-29T15:29:57.775Z",
+  "generated": "2026-12-06T15:36:28.784Z",
   "bls": {
     "CUUR0000SA0": {
       "title": "All items in U.S. city average, all urban consumers, not seasonally adjusted",
@@ -2116,12 +2116,16 @@ export default {
         [
           2025,
           41.1
+        ],
+        [
+          2026,
+          41.691
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 41.8
+        "period": "M11",
+        "value": 42.1
       }
     },
     "PRS85006093": {
@@ -5374,12 +5378,16 @@ export default {
         [
           2025,
           4.3
+        ],
+        [
+          2026,
+          4.236
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 3.9
+        "period": "M11",
+        "value": 3.8
       }
     },
     "LNU03000000": {
@@ -5701,12 +5709,16 @@ export default {
         [
           2025,
           7314
+        ],
+        [
+          2026,
+          7211.364
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 6724
+        "period": "M11",
+        "value": 6447
       }
     },
     "LNU03025670": {
@@ -6024,12 +6036,16 @@ export default {
         [
           2025,
           1.6
+        ],
+        [
+          2026,
+          1.791
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 1.8
+        "period": "M11",
+        "value": 1.7
       }
     },
     "LNU03008636": {
@@ -6347,12 +6363,16 @@ export default {
         [
           2025,
           1696
+        ],
+        [
+          2026,
+          1900.909
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 1930
+        "period": "M11",
+        "value": 1876
       }
     },
     "LNU03008275": {
@@ -6670,11 +6690,15 @@ export default {
         [
           2025,
           23
+        ],
+        [
+          2026,
+          25.609
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
+        "period": "M11",
         "value": 28.1
       }
     },
@@ -6993,11 +7017,15 @@ export default {
         [
           2025,
           80.6
+        ],
+        [
+          2026,
+          80.591
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
+        "period": "M11",
         "value": 81
       }
     },
@@ -7320,12 +7348,16 @@ export default {
         [
           2025,
           163493
+        ],
+        [
+          2026,
+          162915.364
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 164183
+        "period": "M11",
+        "value": 163993
       }
     },
     "LNU02032184": {
@@ -7643,12 +7675,16 @@ export default {
         [
           2025,
           1523
+        ],
+        [
+          2026,
+          1630.818
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 1828
+        "period": "M11",
+        "value": 1724
       }
     },
     "LNU02032187": {
@@ -7966,12 +8002,16 @@ export default {
         [
           2025,
           152074
+        ],
+        [
+          2026,
+          151637.182
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 152744
+        "period": "M11",
+        "value": 152569
       }
     },
     "LNU02032185": {
@@ -8289,12 +8329,16 @@ export default {
         [
           2025,
           680
+        ],
+        [
+          2026,
+          688.545
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 686
+        "period": "M11",
+        "value": 637
       }
     },
     "LNU02032192": {
@@ -8612,12 +8656,16 @@ export default {
         [
           2025,
           9156
+        ],
+        [
+          2026,
+          8880.273
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 8832
+        "period": "M11",
+        "value": 8970
       }
     },
     "LNU02032186": {
@@ -8935,12 +8983,16 @@ export default {
         [
           2025,
           22
+        ],
+        [
+          2026,
+          23.182
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 23
+        "period": "M11",
+        "value": 46
       }
     },
     "LNU02032193": {
@@ -9258,12 +9310,16 @@ export default {
         [
           2025,
           38
+        ],
+        [
+          2026,
+          55.545
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 69
+        "period": "M11",
+        "value": 49
       }
     },
     "LNU04000003": {
@@ -9557,12 +9613,16 @@ export default {
         [
           2025,
           3.8
+        ],
+        [
+          2026,
+          3.664
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 3.4
+        "period": "M11",
+        "value": 3.2
       }
     },
     "LNU02032194": {
@@ -9852,12 +9912,16 @@ export default {
         [
           2025,
           4831
+        ],
+        [
+          2026,
+          4642.909
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 4530
+        "period": "M11",
+        "value": 4334
       }
     },
     "CEU3000000009": {
@@ -10143,12 +10207,16 @@ export default {
         [
           2025,
           3.8
+        ],
+        [
+          2026,
+          3.991
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 4.2
+        "period": "M11",
+        "value": 4.3
       }
     },
     "CEU0500000007": {
@@ -10402,12 +10470,16 @@ export default {
         [
           2025,
           33.7
+        ],
+        [
+          2026,
+          33.8
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 33.8
+        "period": "M11",
+        "value": 34.1
       }
     },
     "CEU0500000008": {
@@ -10661,12 +10733,16 @@ export default {
         [
           2025,
           31.35
+        ],
+        [
+          2026,
+          32.399
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 32.74
+        "period": "M11",
+        "value": 32.92
       }
     },
     "CEU0500000032": {
@@ -10925,7 +11001,7 @@ export default {
       "latest": {
         "year": 2026,
         "period": "M10",
-        "value": 9.89
+        "value": 9.9
       }
     },
     "LNU04023621": {
@@ -11167,12 +11243,16 @@ export default {
         [
           2025,
           2
+        ],
+        [
+          2026,
+          1.955
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 1.6
+        "period": "M11",
+        "value": 1.7
       }
     },
     "CEU0500000082": {
@@ -11426,12 +11506,16 @@ export default {
         [
           2025,
           116116432
+        ],
+        [
+          2026,
+          121127470.364
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 123416016
+        "period": "M11",
+        "value": 125218429
       }
     },
     "CEU4142000082": {
@@ -11653,12 +11737,16 @@ export default {
         [
           2025,
           6065414
+        ],
+        [
+          2026,
+          6263211
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 6319171
+        "period": "M11",
+        "value": 6414720
       }
     },
     "CEU4200000082": {
@@ -11880,12 +11968,16 @@ export default {
         [
           2025,
           8714907
+        ],
+        [
+          2026,
+          9091736.727
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 9206280
+        "period": "M11",
+        "value": 9406604
       }
     },
     "CEU5500000082": {
@@ -12107,12 +12199,16 @@ export default {
         [
           2025,
           9750776
+        ],
+        [
+          2026,
+          10036126.364
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 9946794
+        "period": "M11",
+        "value": 10308975
       }
     },
     "CEU1021000082": {
@@ -12338,8 +12434,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 793422
+        "period": "M10",
+        "value": 792937
       }
     },
     "CEU4422000082": {
@@ -12561,12 +12657,16 @@ export default {
         [
           2025,
           936991
+        ],
+        [
+          2026,
+          1007635.364
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 1031284
+        "period": "M11",
+        "value": 1035007
       }
     },
     "CEU2000000082": {
@@ -12788,12 +12888,16 @@ export default {
         [
           2025,
           8952465
+        ],
+        [
+          2026,
+          9491666.818
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 10134705
+        "period": "M11",
+        "value": 9868846
       }
     },
     "CEU3000000082": {
@@ -13015,12 +13119,16 @@ export default {
         [
           2025,
           10513849
+        ],
+        [
+          2026,
+          11034768.818
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 11114762
+        "period": "M11",
+        "value": 11332933
       }
     },
     "CEU4300000082": {
@@ -13242,12 +13350,16 @@ export default {
         [
           2025,
           6660911
+        ],
+        [
+          2026,
+          6764839.364
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 6870051
+        "period": "M11",
+        "value": 7061300
       }
     },
     "CEU5000000082": {
@@ -13469,12 +13581,16 @@ export default {
         [
           2025,
           3557626
+        ],
+        [
+          2026,
+          3601594.091
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 3558736
+        "period": "M11",
+        "value": 3696994
       }
     },
     "CEU6000000082": {
@@ -13696,12 +13812,16 @@ export default {
         [
           2025,
           23848291
+        ],
+        [
+          2026,
+          25028546.636
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 25693573
+        "period": "M11",
+        "value": 26301347
       }
     },
     "CEU6500000082": {
@@ -13923,12 +14043,16 @@ export default {
         [
           2025,
           24877385
+        ],
+        [
+          2026,
+          25924098.636
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 26572555
+        "period": "M11",
+        "value": 26878164
       }
     },
     "CEU7000000082": {
@@ -14150,12 +14274,16 @@ export default {
         [
           2025,
           7166919
+        ],
+        [
+          2026,
+          7542525.364
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 7619255
+        "period": "M11",
+        "value": 7539782
       }
     },
     "CEU8000000082": {
@@ -14377,12 +14505,16 @@ export default {
         [
           2025,
           4359304
+        ],
+        [
+          2026,
+          4529472.182
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 4539105
+        "period": "M11",
+        "value": 4583342
       }
     },
     "LNU04000006": {
@@ -14604,12 +14736,16 @@ export default {
         [
           2025,
           6.9
+        ],
+        [
+          2026,
+          6.836
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 6.6
+        "period": "M11",
+        "value": 6.3
       }
     },
     "LNU04000009": {
@@ -14827,12 +14963,16 @@ export default {
         [
           2025,
           5.1
+        ],
+        [
+          2026,
+          4.873
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 4.5
+        "period": "M11",
+        "value": 4.2
       }
     },
     "APU000074714": {
@@ -19013,12 +19153,16 @@ export default {
         [
           2025,
           8800
+        ],
+        [
+          2026,
+          8628.273
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 9009
+        "period": "M11",
+        "value": 9046
       }
     },
     "LNU02026620": {
@@ -19152,11 +19296,15 @@ export default {
         [
           2025,
           5.4
+        ],
+        [
+          2026,
+          5.291
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
+        "period": "M11",
         "value": 5.5
       }
     },
@@ -19291,12 +19439,16 @@ export default {
         [
           2025,
           4.6
+        ],
+        [
+          2026,
+          4.491
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 4.2
+        "period": "M11",
+        "value": 4
       }
     },
     "LNU03327708": {
@@ -19430,12 +19582,16 @@ export default {
         [
           2025,
           5.2
+        ],
+        [
+          2026,
+          5.182
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 4.8
+        "period": "M11",
+        "value": 4.6
       }
     },
     "LNU03327709": {
@@ -19569,12 +19725,16 @@ export default {
         [
           2025,
           8
+        ],
+        [
+          2026,
+          7.891
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 7.5
+        "period": "M11",
+        "value": 7.2
       }
     },
     "LNU05026645": {
@@ -19708,12 +19868,16 @@ export default {
         [
           2025,
           509
+        ],
+        [
+          2026,
+          442.909
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 451
+        "period": "M11",
+        "value": 358
       }
     },
     "LNU05026642": {
@@ -19847,12 +20011,16 @@ export default {
         [
           2025,
           1716
+        ],
+        [
+          2026,
+          1684.909
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 1610
+        "period": "M11",
+        "value": 1532
       }
     },
     "LNU05026639": {
@@ -19986,12 +20154,16 @@ export default {
         [
           2025,
           6018
+        ],
+        [
+          2026,
+          5937.273
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 5709
+        "period": "M11",
+        "value": 5084
       }
     },
     "APU0000709112": {
@@ -20462,8 +20634,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 7531
+        "period": "M10",
+        "value": 8176
       }
     },
     "JTU000000000000000QUL": {
@@ -20573,8 +20745,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 3518
+        "period": "M10",
+        "value": 3402
       }
     },
     "JTU000000000000000LDL": {
@@ -20684,8 +20856,8 @@ export default {
       ],
       "latest": {
         "year": 2026,
-        "period": "M09",
-        "value": 1774
+        "period": "M10",
+        "value": 1621
       }
     },
     "CEU0500000002": {
@@ -20767,12 +20939,16 @@ export default {
         [
           2025,
           34.3
+        ],
+        [
+          2026,
+          34.355
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 34.4
+        "period": "M11",
+        "value": 34.7
       }
     },
     "LNU01073395": {
@@ -20862,12 +21038,16 @@ export default {
         [
           2025,
           32687
+        ],
+        [
+          2026,
+          32550.818
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 33121
+        "period": "M11",
+        "value": 32778
       }
     },
     "LNU01073413": {
@@ -20957,12 +21137,16 @@ export default {
         [
           2025,
           138120
+        ],
+        [
+          2026,
+          137575.818
         ]
       ],
       "latest": {
         "year": 2026,
-        "period": "M10",
-        "value": 137785
+        "period": "M11",
+        "value": 137662
       }
     },
     "FWU00X00000080N00": {
