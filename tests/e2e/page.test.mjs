@@ -174,6 +174,7 @@ test('right-to-work, troop and arms figures list every state, country and suppli
   assert.equal(await page.locator('#rtw-table tbody tr').count(), ORDER.rightToWork.rows.length);
   assert.match(await page.textContent('#rtw-table caption'), /R42575/);
   assert.equal(await page.locator('#troops-chart [data-row]').count(), 15);
+  assert.equal(await page.locator('#arms-shares-chart [data-row]').count(), ABROAD.armsShares.rows.length);
   assert.equal(await page.locator('#arms-chart [data-row]').count(), ABROAD.arms.columns.length - 2);
   assert.equal(await page.locator('#arms-chart .dot.hi').count(), 1);
   assert.equal(await page.locator('#detention-chart .bar').count(), ORDER.detention.rows.length);

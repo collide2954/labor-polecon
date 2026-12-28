@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SOURCES, SOURCE_TITLES, SOURCE_GROUPS, TIMELINE, TAGS, PEOPLE, AGENCIES, EXAMPLES, CADENCES, TERMS, MIN_WAGE, COAL, HIST, POP, ORDER, ABROAD,
+  SOURCES, SOURCE_TITLES, SOURCE_GROUPS, TIMELINE, TAGS, PEOPLE, AGENCIES, EXAMPLES, CADENCES, TERMS, MIN_WAGE, COAL, COAL_NOW, HIST, POP, ORDER, ABROAD,
 } from '../../src/facts.js';
 import { identify } from '../../src/lib.js';
 
@@ -124,6 +124,13 @@ test('population and order tables name their source and run in year order', () =
   assert.deepEqual(ORDER.prisonsEarly.rows.at(-1), [1977, 285456, 129]);
   assert.equal(ORDER.rightToWork.rows.length, 27);
   assert.equal(ORDER.rightToWork.rows.filter((r) => r[2] === null).length, 26);
+  for (const [year, adp, lastDay] of ORDER.detention.rows) {
+    assert.ok(lastDay > `${year - 1}-10-01` && lastDay <= `${year}-09-30`, `${year} ends on ${lastDay}`);
+    assert.ok(adp > 10000, String(year));
+  }
+  assert.ok(COAL_NOW.year > COAL.at(-1)[0] && SOURCES[COAL_NOW.src], 'the count for the current year comes after the table');
+  assert.ok(SOURCES[ABROAD.armsShares.src]);
+  for (const col of [1, 2]) assert.ok(ABROAD.armsShares.rows.reduce((n, r) => n + r[col], 0) < 100, ABROAD.armsShares.columns[col]);
   for (const r of ABROAD.arms.rows) assert.equal(r.slice(1, -1).reduce((a, b) => a + b, 0), r.at(-1), String(r[0]));
   assert.ok(ORDER.police.rows.every((r) => r[1] > 400000 && r[2] > 150000));
 });

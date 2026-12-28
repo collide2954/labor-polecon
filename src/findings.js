@@ -1,15 +1,14 @@
 import {
-  exact, pct, usd, wordy, cents, placeName, monthName, quarterName, joined,
+  exact, pct, usd, wordy, cents, placeName, monthName, quarterName, joined, longDate,
 } from './lib.js';
 import {
   series, accounts, workday, minWageYear, minutes, industryRate, classShares, reserveLayers, nationalIncome, federalReceipts, peak, deflate,
   perThousand, WAGE_PRICES, percentOf, prisonRates, worldShares, lawsInForce, perResidents,
 } from './calc.js';
 import {
-  HIST, COAL, MIN_WAGE, TIMELINE, INDUSTRY_LABELS, SOURCES, POP, ORDER, ABROAD,
+  HIST, COAL, COAL_NOW, MIN_WAGE, TIMELINE, INDUSTRY_LABELS, SOURCES, POP, ORDER, ABROAD,
 } from './facts.js';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const last = (map) => {
   const year = Math.max(...map.keys());
   return [year, map.get(year)];
@@ -199,7 +198,7 @@ const issues = () => {
 const injury = () => {
   const top = COAL.reduce((a, b) => (b[2] > a[2] ? b : a));
   const now = COAL.at(-1);
-  return `Coal mining had ${exact(top[2])} deaths in ${top[0]} and ${exact(now[2])} in ${now[0]}`;
+  return `Coal mining had ${exact(top[2])} deaths in ${top[0]} and ${exact(now[2])} in ${now[0]}. There were ${exact(COAL_NOW.deaths)} from ${COAL_NOW.from} to ${COAL_NOW.to} ${COAL_NOW.year}`;
 };
 
 const fatal = (snap) => {
@@ -320,12 +319,13 @@ const removals = () => {
   return `The number of noncitizens removed was ${joined(once(rows[0], top, rows.at(-1)).map(r))}`;
 };
 
-export const fiscalThrough = (months) => MONTHS[(months + 8) % 12];
+export const isPartial = ([year, , lastDay]) => lastDay < `${year}-09-01`;
+export const dayMonth = (date) => longDate(date).replace(/ \d{4}$/, '');
 
 const detention = () => {
   const rows = ORDER.detention.rows;
   const lo = rows.reduce((a, b) => (b[1] < a[1] ? b : a));
-  const r = ([year, adp, months]) => `${exact(adp)} in fiscal ${year}${months < 12 ? ` through ${fiscalThrough(months)}` : ''}`;
+  const r = (row) => `${exact(row[1])} in fiscal ${row[0]}${isPartial(row) ? ` through ${dayMonth(row[2])}` : ''}`;
   return `The average daily population in ICE detention was ${joined(once(rows[0], lo, rows.at(-1)).map(r))}`;
 };
 
@@ -338,6 +338,14 @@ const deployments = () => {
 const stationed = (snap) => {
   const t = snap.troops;
   return `In ${t.report}, ${exact(t.overseas)} active-duty military personnel were overseas. The largest numbers were in ${joined(t.countries.slice(0, 3).map(([c, n]) => `${placeName(c)} (${exact(n)})`))}`;
+};
+
+const armsShares = () => {
+  const { rows } = ABROAD.armsShares;
+  const at = (name) => rows.find((r) => r[0] === name);
+  const us = at('United States');
+  const ru = at('Russia');
+  return `The United States had ${us[2]}% of the world's exports of major arms from 2021 to 2025 and ${us[1]}% from 2016 to 2020. Russia's share went from ${ru[1]}% to ${ru[2]}%`;
 };
 
 const arms = () => {
@@ -397,6 +405,7 @@ export const findings = (snap) => ({
   detention: detention(),
   deployments: deployments(),
   stationed: stationed(snap),
+  armsShares: armsShares(),
   arms: arms(),
   history: history(),
 });

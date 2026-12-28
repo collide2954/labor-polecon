@@ -10,7 +10,7 @@ import {
   PRICES, LOBBY, DFA_GROUPS, BLS_SERIES, NIPA, FIXED,
 } from './queries.js';
 import {
-  findings, realMinimum, realEarnings, industryRates, records, armsTotals, CLAIMS, rtwYears, fiscalThrough,
+  findings, realMinimum, realEarnings, industryRates, records, armsTotals, CLAIMS, rtwYears, isPartial, dayMonth,
 } from './findings.js';
 import {
   series, accounts, workday, minutes, classShares, reserveLayers, nationalIncome, federalReceipts, perThousand, deflate, peak, WAGE_PRICES,
@@ -798,10 +798,10 @@ const renderDeployments = () => {
 };
 
 const renderDetention = () => {
-  const rows = ORDER.detention.rows.map(([year, adp, months]) => ({ year, adp, months, partial: months < 12 }));
+  const rows = ORDER.detention.rows.map((r) => ({ year: r[0], adp: r[1], lastDay: r[2], partial: isPartial(r) }));
   const lo = peak(rows, 'adp', 'min');
   const now = rows.at(-1);
-  $('#detention-dek').textContent = `The average of fiscal ${now.year}${now.partial ? ` through ${fiscalThrough(now.months)}` : ''} is ${(now.adp / lo.adp).toFixed(1)} times the average of fiscal ${lo.year}.`;
+  $('#detention-dek').textContent = `The ${now.year} average is ${(now.adp / lo.adp).toFixed(1)} times that of ${lo.year}.`;
   columns({
     mount: $('#detention-chart'),
     rows,
@@ -809,7 +809,7 @@ const renderDetention = () => {
     value: (r) => r.adp,
     height: 200,
     aria: 'Average daily population in ICE detention by fiscal year',
-    describe: (r) => tipLines(exact(r.adp), `held on an average day, fiscal ${r.year}`, ...(r.partial ? [`October to ${fiscalThrough(r.months)}`] : [])),
+    describe: (r) => tipLines(exact(r.adp), `held on an average day, fiscal ${r.year}`, r.partial ? `1 October to ${dayMonth(r.lastDay)}` : null),
   });
 };
 
@@ -847,6 +847,17 @@ const renderArms = () => {
     describe: (r) => tipLines(usd(r.value), `${r.label}, ${span}`, `${pct(r.value / all)} of the world total`),
   });
   factTable('#arms-table', ABROAD.arms, (v) => exact(v));
+  const shares = ABROAD.armsShares;
+  dumbbell({
+    mount: $('#arms-shares-chart'),
+    rows: sortRows(shares.rows.map(([label, a, b]) => ({ key: label, label, a, b })), 'b', 'desc'),
+    years: shares.columns.slice(1),
+    format: (v) => `${v}%`,
+    tickFormat: (t) => `${t}%`,
+    aria: 'Shares of world exports of major arms',
+    describe: (r) => tipLines(`${r.b}%`, `${r.label}, ${shares.columns[2]}`, `${r.a}% from ${shares.columns[1]}`),
+  });
+  factTable('#arms-shares-table', shares, (v) => String(v));
 };
 
 const SIZE_GROUPS = [
@@ -1201,7 +1212,7 @@ const renderStrikes = () => {
 const renderInjury = () => {
   const rows = COAL.map(([x, miners, deaths]) => ({ x, y: perThousand(deaths, miners), miners, deaths }));
   const top = peak(rows, 'y');
-  $('#injury-dek').textContent = `In ${COAL[0][0]} there were ${exact(COAL[0][2])} deaths among ${exact(COAL[0][1])} coal miners, and in ${COAL.at(-1)[0]} there were ${exact(COAL.at(-1)[2])} among ${exact(COAL.at(-1)[1])}. The rate was highest in ${top.x}, at ${top.y.toFixed(2)} deaths per 1,000 miners.`;
+  $('#injury-dek').textContent = `In ${COAL[0][0]} there were ${exact(COAL[0][2])} deaths among ${exact(COAL[0][1])} coal miners. The rate was highest in ${top.x}, at ${top.y.toFixed(2)} deaths per 1,000 miners, and was ${rows.at(-1).y.toFixed(2)} in ${rows.at(-1).x}.`;
   lines({
     mount: $('#coal-chart'),
     scale: 'linear',
@@ -1389,6 +1400,7 @@ const seriesRows = () => {
     fixed('Right-to-work laws', ORDER.rightToWork.rows[0][0], 'CRS R42575', `${ORDER.rightToWork.rows.filter((r) => r[2] === null).length} states (${NOW})`, 'crsRtw'),
     fixed('Local police officers', ORDER.police.rows[0][0], 'Census public employment', `${exact(ORDER.police.rows.at(-1)[1])} (${ORDER.police.rows.at(-1)[0]})`, 'censusApes'),
     fixed('ICE detention, average daily population', ORDER.detention.rows[0][0], 'ICE', `${exact(ORDER.detention.rows.at(-1)[1])} (fiscal ${ORDER.detention.rows.at(-1)[0]})`, 'iceDetention'),
+    fixed('Shares of world arms exports', 2016, 'SIPRI', `United States ${ABROAD.armsShares.rows[0][2]}% (${ABROAD.armsShares.columns[2]})`, 'sipriArms'),
     fixed('Arms transfer agreements by supplier', ABROAD.arms.rows[0][0], 'CRS R44716', `${usd(ABROAD.arms.rows.at(-1).at(-1) * 1e6)} (${ABROAD.arms.rows.at(-1)[0]})`, 'crsArms'),
     fixed('Employment in foreign affiliates', ABROAD.affiliates.rows[0][0], 'BEA', `${ABROAD.affiliates.rows.at(-1)[1]} million (${ABROAD.affiliates.rows.at(-1)[0]})`, 'mne2023'),
     fixed('Military personnel by duty location', Number(snapshot.troops.asOf.slice(-4)), 'DMDC', `${exact(snapshot.troops.overseas)} overseas (${snapshot.troops.report})`, 'dmdcLocation'),

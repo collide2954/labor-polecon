@@ -31,6 +31,7 @@ export const SOURCES = {
   lda: 'https://lda.gov/api/',
   minWage: 'https://www.dol.gov/agencies/whd/minimum-wage/history/chart',
   msha: 'https://www.msha.gov/coal-fatalities',
+  mshaQuarter: 'https://arlweb.msha.gov/Stats/Part50/WQ/2026/MIWQ%20-%20CY2026Q3.pdf',
   hsus: 'https://www2.census.gov/library/publications/1975/compendia/hist_stats_colonial-1970/hist_stats_colonial-1970p1-chD.pdf',
   workflow: 'https://github.com/collide2954/labor-polecon/blob/master/.github/workflows/snapshot.yml',
   aflcio: 'https://aflcio.org/about/history',
@@ -171,6 +172,7 @@ export const SOURCES = {
   miRepeal: 'https://www.legislature.mi.gov/Bills/Bill?ObjectName=2023-SB-0034',
   censusApes: 'https://www2.census.gov/programs-surveys/apes/tables/',
   crsArms: 'https://crsreports.congress.gov/product/pdf/R/R44716',
+  sipriArms: 'https://www.sipri.org/publications/2026/sipri-fact-sheets/trends-international-arms-transfers-2025',
   dmdcLocation: 'https://dwp.dmdc.osd.mil/dwp/app/dod-data-reports/workforce-reports',
   mne2016: 'https://www.bea.gov/news/2018/activities-us-multinational-enterprises-2016',
   mne2017: 'https://www.bea.gov/news/2019/activities-us-multinational-enterprises-2017',
@@ -518,6 +520,8 @@ export const COAL = [
   [2024, 66794, 10], [2025, 62246, 8],
 ];
 
+export const COAL_NOW = { year: 2026, from: 'January', to: 'September', deaths: 7, src: 'mshaQuarter' };
+
 const h = (title, series, columns, rows) => ({ title, series, columns, rows, src: 'hsus' });
 
 export const HIST = {
@@ -801,12 +805,12 @@ export const ORDER = {
   detention: {
     title: 'Average daily population in ICE detention, by fiscal year',
     series: 'ICE detention statistics, fiscal years 2019 to 2026',
-    columns: ['Fiscal year', 'Average daily population', 'Months'],
+    columns: ['Fiscal year', 'Average daily population', 'Last day'],
     src: 'iceDetention',
     srcs: ['iceDet2019', 'iceDet2020', 'iceDet2021', 'iceDet2022', 'iceDet2023', 'iceDet2024', 'iceDet2025', 'iceDet2026'],
     rows: [
-    [2019, 50165, 12], [2020, 33724, 12], [2021, 19254, 12], [2022, 22578, 12],
-    [2023, 28289, 12], [2024, 37722, 12], [2025, 48404, 12], [2026, 64508, 10],
+    [2019, 50165, '2019-09-30'], [2020, 33724, '2020-09-30'], [2021, 19254, '2021-09-11'], [2022, 22578, '2022-09-24'],
+    [2023, 28289, '2023-09-30'], [2024, 37722, '2024-09-30'], [2025, 48404, '2025-09-20'], [2026, 64508, '2026-07-11'],
     ],
   },
 };
@@ -826,6 +830,16 @@ export const ABROAD = {
     [2013, 25903, 10800, 5000, 3900, 4300, 9200, 1000, 5200, 5000, 70303],
     [2014, 36123, 11200, 5700, 500, 3300, 700, 1600, 25300, 4600, 89023],
     [2015, 40157, 11100, 15300, 700, 6000, 900, 1000, 3100, 1600, 79857],
+    ],
+  },
+  armsShares: {
+    title: 'Shares of world exports of major arms, by supplier, percent',
+    series: 'SIPRI, Trends in International Arms Transfers, 2025, Table 1',
+    columns: ['Supplier', '2016 to 2020', '2021 to 2025'],
+    src: 'sipriArms',
+    rows: [
+    ['United States', 36, 42], ['France', 8.8, 9.8], ['Russia', 21, 6.8], ['Germany', 5.4, 5.7], ['China', 5.5, 5.6],
+    ['Italy', 2.2, 5.1], ['Israel', 3.1, 4.4], ['United Kingdom', 3.3, 3.4], ['South Korea', 2.6, 3], ['Spain', 2.4, 2.3],
     ],
   },
   affiliates: {
@@ -876,6 +890,7 @@ export const SOURCE_TITLES = {
   lda: ['Other data', 'Lobbying Disclosure Act API'],
   minWage: ['Other data', 'History of federal minimum wage rates, Wage and Hour Division'],
   msha: ['Other data', 'Coal fatalities for 1900 through 2025, MSHA'],
+  mshaQuarter: ['Other data', 'Mine Injury and Worktime, Quarterly, January to September 2026, MSHA'],
   hsus: ['Historical Statistics', 'Historical Statistics of the United States, Colonial Times to 1970, Chapter D: Labor (Census, 1975)'],
   workflow: ['Reference', "This page's weekly snapshot workflow (GitHub)"],
   aflcio: ['Strikes and organizing', 'AFL-CIO history timeline'],
@@ -1016,6 +1031,7 @@ export const SOURCE_TITLES = {
   miRepeal: ['Law and courts', 'Senate Bill 34 of 2023, Public Act 8 of 2023, Michigan Legislature'],
   censusApes: ['Census and Fed', 'Annual Survey of Public Employment and Payroll, local government tables, Census Bureau'],
   crsArms: ['War and order', 'Conventional Arms Transfers to Developing Nations, 2008-2015, CRS report R44716'],
+  sipriArms: ['War and order', 'Trends in International Arms Transfers, 2025, Stockholm International Peace Research Institute'],
   dmdcLocation: ['War and order', 'Military and civilian personnel by duty location, Defense Manpower Data Center'],
   mne2016: ['Other data', 'Activities of U.S. Multinational Enterprises, 2016, BEA news release'],
   mne2017: ['Other data', 'Activities of U.S. Multinational Enterprises, 2017, BEA news release'],
@@ -1033,7 +1049,7 @@ export const SOURCE_TITLES = {
   iceDet2023: ['War and order', 'ICE detention statistics, fiscal year 2023'],
   iceDet2024: ['War and order', 'ICE detention statistics, fiscal year 2024'],
   iceDet2025: ['War and order', 'ICE detention statistics, fiscal year 2025'],
-  iceDet2026: ['War and order', 'ICE detention statistics, fiscal year 2026 through July 20'],
+  iceDet2026: ['War and order', 'ICE detention statistics, fiscal year 2026 through July 11'],
 };
 
 export const INDUSTRY_LABELS = {

@@ -696,7 +696,7 @@ export const dumbbell = ({
   mount, rows, years, describe, aria, format = compact, tickFormat = compact,
 }) => {
   const W = widthOf(mount);
-  const R = 84;
+  const R = Math.max(84, String(years[1]).length * 7 + 26);
   const T = 22;
   const lay = rowLayout(rows, Math.min(170, Math.max(96, W * 0.3)), 24);
   const { L, rowH } = lay;

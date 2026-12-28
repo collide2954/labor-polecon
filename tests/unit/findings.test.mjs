@@ -134,7 +134,7 @@ test('findings state each section as a number', () => {
   assert.equal(f.unions, 'Union members were 35.5% of nonfarm employment in 1945 and 10% of wage and salary workers in 2025');
   assert.equal(f.strikes, 'The number of major work stoppages that began in the year was 470 in 1952 and 30 in 2025');
   assert.equal(f.issues, 'From 1881 to 1905, 53.8% of stoppages were over wages and hours');
-  assert.equal(f.injury, 'Coal mining had 3,242 deaths in 1907 and 8 in 2025');
+  assert.equal(f.injury, 'Coal mining had 3,242 deaths in 1907 and 8 in 2025. There were 7 from January to September 2026');
   assert.equal(f.fatal, 'There were 5,070 fatal work injuries in 2024');
   assert.equal(f.export, 'Profits from the rest of the world were 4% of all corporate profits in 1948 and 35.9% in 2025');
   assert.equal(f.affiliates, "Majority-owned foreign affiliates of U.S. multinationals had 14 million workers in 2023, or 31.9% of the multinationals' worldwide employment");
@@ -149,9 +149,10 @@ test('findings state each section as a number', () => {
   assert.equal(f.police, 'Local governments had 18.5 police officers per 10,000 residents in 1993 and 18.9 in 2021. They had 7 corrections employees per 10,000 residents in 1993 and 7.6 in 2021');
   assert.equal(f.prisons, 'The number of sentenced prisoners per 100,000 residents was 79 in 1925, 508 in 2008 and 350 in 2021');
   assert.equal(f.removals, 'The number of noncitizens removed was 2,801 in 1892, 432,334 in 2013 and 108,733 in 2022');
-  assert.equal(f.detention, 'The average daily population in ICE detention was 50,165 in fiscal 2019, 19,254 in fiscal 2021 and 64,508 in fiscal 2026 through July');
+  assert.equal(f.detention, 'The average daily population in ICE detention was 50,165 in fiscal 2019, 19,254 in fiscal 2021 and 64,508 in fiscal 2026 through 11 July');
   assert.equal(f.deployments, 'The CRS list of uses of U.S. armed forces abroad has 1 entry that began in the 1790s and 103 that began in the 2010s');
   assert.equal(f.stationed, 'In August 2026, 176,410 active-duty military personnel were overseas. The largest numbers were in Japan (56,122), Germany (37,561) and South Korea (22,574)');
+  assert.equal(f.armsShares, "The United States had 42% of the world's exports of major arms from 2021 to 2025 and 36% from 2016 to 2020. Russia's share went from 21% to 6.8%");
   assert.equal(f.arms, 'From 2008 to 2015, the United States made $265.5B in arms transfer agreements, or 45.5% of the world total. Russia made $88.5B');
   assert.equal(f.lobbying, 'The business groups listed here reported $100M in lobbying in 2025, and the unions listed here reported $5M');
   assert.match(f.history, /^The timeline has \d+ events from 1798 to \d{4}$/);
