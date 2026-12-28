@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LENSES, readLens, inLens, lensSearch } from '../../src/lib.js';
 
-test('LENSES start with everything and cover labor, capital and the state', () => {
+test('LENSES start with all sections and cover labor, capital and the state', () => {
   assert.deepEqual(LENSES.map((l) => l.id), ['all', 'labor', 'capital', 'state']);
-  for (const l of LENSES) assert.ok(l.label.length > 2 && l.hint.length > 10);
+  assert.deepEqual(LENSES.map((l) => l.label), ['All sections', 'Labor', 'Capital', 'State']);
 });
 
 test('readLens reads a valid lens from the query string', () => {

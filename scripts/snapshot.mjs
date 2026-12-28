@@ -1,14 +1,15 @@
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { retry } from '../src/lib.js';
 import {
-  BLS_SERIES, BLS_BATCHES, blsBatches, NIPA, FIXED, Z1, TROOPS, WORLD, CENSUS, PRISONERS, LOBBY, DFA_MEASURES,
+  BLS_SERIES, BLS_TOTALS, BLS_BATCHES, blsBatches, NIPA, FIXED, Z1, TROOPS, WORLD, CENSUS, PRISONERS, LOBBY, DFA_MEASURES,
 } from '../src/queries.js';
 import {
   parseBlsText, annual, latest, parseBeaFlat, parseRegister, readXlsx, parseValueAdded, parseBds, parseDfa,
   parseIncomeShares, parseZ1, parseWorldBank, parsePovertyByRace, parseHomeownership, parseAgeSex, parsePrisoners,
-  latestLocationReport, parseLocationReport,
-  lobbyingDollars, toModule,
+  latestLocationReport, parseLocationReport, popVintages, bdsReleases, lobbyYear, lobbyingDollars, toModule,
 } from './parsers.mjs';
+import { newest, pickSections, runSections } from './sections.mjs';
 
 const OUT = new URL('../src/snapshot.js', import.meta.url);
 const BLS = 'https://data.bls.gov/pdq/SurveyOutputServlet';
@@ -24,11 +25,11 @@ const step = (label) => process.stderr.write(`${label}\n`);
 
 const get = (url, as = 'text', init = {}) => retry(async () => {
   const res = await fetch(url, { ...init, headers: { ...HEADERS, ...init.headers } });
-  if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} ${url}`), { status: res.status });
   if (as === 'json') return res.json();
   if (as === 'buffer') return Buffer.from(await res.arrayBuffer());
   return res.text();
-}, { tries: 6, wait: 2000 });
+}, { tries: 6, wait: 2000, again: (error) => error.status !== 404 });
 
 const blsForm = (ids, from, to) => new URLSearchParams([
   ['request_action', 'get_data'], ['reformat', 'true'], ['from_results_page', 'true'], ['years_option', 'specific_years'],
@@ -46,7 +47,7 @@ const bls = async (now) => {
     for (const id of batch.ids) {
       if (!parsed[id]) throw new Error(`BLS returned no data for ${id}`);
       const meta = BLS_SERIES.find((x) => x.id === id);
-      out[id] = { title: parsed[id].title, label: meta.label, annual: annual(parsed[id].rows), latest: latest(parsed[id].rows) };
+      out[id] = { title: parsed[id].title, label: meta.label, annual: annual(parsed[id].rows, { total: BLS_TOTALS.has(id) }), latest: latest(parsed[id].rows) };
     }
     await sleep(1500);
   }
@@ -117,9 +118,7 @@ const homes = async () => {
 
 const ages = async () => {
   step('census population by age');
-  const listing = await get(CENSUS.popest);
-  const span = [...listing.matchAll(/href="(2020-(20\d\d))\/"/g)].sort((a, b) => a[2] - b[2]).at(-1);
-  const out = parseAgeSex(await get(`${CENSUS.popest}${span[1]}/national/asrh/nc-est${span[2]}-agesex-res.csv`));
+  const out = parseAgeSex(await newest(popVintages(await get(CENSUS.popest)), ({ path }) => get(`${CENSUS.popest}${path}`)));
   if (out.ages.length < 90) throw new Error('Census age file changed shape');
   return out;
 };
@@ -142,10 +141,7 @@ const industries = async () => {
 
 const firms = async () => {
   step('census bds');
-  const listing = await get(BDS);
-  const year = Math.max(...[...listing.matchAll(/href="(\d{4})\/"/g)].map((m) => Number(m[1])));
-  const parsed = parseBds(await get(`${BDS}${year}/bds${year}_fz.csv`));
-  return { release: year, ...parsed };
+  return newest(bdsReleases(await get(BDS)), async ({ year, path }) => ({ release: year, ...parseBds(await get(`${BDS}${path}`)) }));
 };
 
 const income = async () => {
@@ -185,7 +181,7 @@ const ldaFilings = async (id, year) => {
 };
 
 const lobbying = async (now) => {
-  const year = now.getUTCFullYear() - 1;
+  const year = lobbyYear(now);
   const prior = year - 10;
   const orgs = [];
   for (const org of LOBBY) {
@@ -214,12 +210,8 @@ const SECTIONS = {
   lobbying: () => lobbying(now),
 };
 
-const only = process.argv.slice(2).filter((a) => SECTIONS[a]);
-const base = only.length ? (await import(`${OUT.href}?t=${now.getTime()}`)).default : {};
-const snapshot = { ...base, generated: now.toISOString() };
-for (const [key, build] of Object.entries(SECTIONS)) {
-  if (!only.length || only.includes(key)) snapshot[key] = await build();
-}
-
+const only = pickSections(SECTIONS, process.argv.slice(2));
+const previous = existsSync(OUT) ? (await import(`${OUT.href}?t=${now.getTime()}`)).default : {};
+const snapshot = await runSections(SECTIONS, { now, previous, only });
 await writeFile(OUT, toModule(snapshot));
 step(`wrote ${OUT.pathname}`);

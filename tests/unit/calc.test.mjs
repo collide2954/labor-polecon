@@ -123,7 +123,7 @@ test('workday divides the hours in the ratio of wages to surplus', () => {
   assert.ok(close(d.surplus / d.necessary, 0.5));
 });
 
-test('deflate and cpiIn restate wages in another year’s prices for wage earners', () => {
+test("deflate and cpiIn restate wages in another year's prices for wage earners", () => {
   assert.ok(close(deflate(1.6, 34.8, 321.943), 1.6 * (321.943 / 34.8)));
   assert.ok(close(cpiIn(SNAP, 1968, 1.6), 1.6 * (315.285 / 35)));
 });
@@ -175,6 +175,29 @@ test('nationalIncome and federalReceipts give each part and the remainder as sha
   const [fr] = federalReceipts(SNAP);
   assert.ok(close(fr.parts.find((p) => p.key === 'personal').share, 0.5));
   assert.ok(close(fr.parts.find((p) => p.key === 'other').share, 0.05));
+});
+
+test('the calculators return null or no rows for empty, zero, negative and endless input', () => {
+  assert.deepEqual(workday(0, 1), { necessary: 0, surplus: 0 });
+  for (const [hours, rate] of [[undefined, 1], [-1, 1], [Infinity, 1], [40, undefined], [40, -1], [40, Infinity]]) assert.equal(workday(hours, rate), null);
+  assert.ok(close(workday(40, 1e9).surplus, 40, 1e-6));
+  assert.equal(deflate(1.6, undefined, 321.943), null);
+  assert.equal(deflate(1.6, 0, 321.943), null);
+  assert.equal(deflate(0, 35, 321.943), 0);
+  assert.equal(minutes(undefined, 30), null);
+  assert.equal(minutes(4.5, -1), null);
+  assert.equal(minutes(0, 30), 0);
+  assert.equal(perThousand(8, 0), null);
+  assert.deepEqual(shares([0, 0]), [0, 0]);
+  for (const f of [accounts, classShares, reserveLayers, nationalIncome, federalReceipts]) assert.deepEqual(f({ bls: {}, nipa: {}, fixed: {}, z1: {} }), []);
+});
+
+test('series leaves out a BLS year that is not over', () => {
+  const bls = (latest) => ({ bls: { X: { annual: [[2025, 4.3], [2026, 4.1]], latest } } });
+  assert.deepEqual([...series(bls({ year: 2026, period: 'M11', value: 3.8 }), 'X').keys()], [2025]);
+  assert.deepEqual([...series(bls({ year: 2026, period: 'M12', value: 3.8 }), 'X').keys()], [2025, 2026]);
+  assert.deepEqual([...series(bls({ year: 2027, period: 'M01', value: 3.8 }), 'X').keys()], [2025, 2026]);
+  assert.deepEqual([...series(bls(null), 'X').keys()], [2025, 2026]);
 });
 
 test('peak and ratioSeries', () => {

@@ -1,7 +1,10 @@
 import { PRODUCTIVE, INDUSTRY_SERIES } from './queries.js';
 
+const closed = ({ annual, latest }) => annual.filter(([year]) => year !== latest?.year || /^(M12|Q04)$/.test(latest.period));
+
 export const series = (snap, id) => {
-  const pairs = snap.bls?.[id]?.annual ?? snap.nipa?.[id]?.years ?? snap.fixed?.[id]?.years ?? snap.z1?.[id]?.years ?? [];
+  const bls = snap.bls?.[id];
+  const pairs = bls ? closed(bls) : snap.nipa?.[id]?.years ?? snap.fixed?.[id]?.years ?? snap.z1?.[id]?.years ?? [];
   return new Map(pairs);
 };
 
@@ -53,7 +56,7 @@ export const accounts = (snap) => {
   const stock = series(snap, 'LM105020015');
   const share = productiveShare(snap);
   const parts = Object.fromEntries(Object.entries(PARTS).map(([k, code]) => [k, series(snap, code)]));
-  return [...nva.keys()].filter((year) => comp.has(year) && share.has(year)).map((year) => {
+  return [...nva.keys()].filter((year) => comp.has(year) && share.get(year) > 0).map((year) => {
     const v = comp.get(year) * share.get(year);
     const s = nva.get(year) - v;
     const f = fixed.get(year - 1) ?? null;
@@ -91,11 +94,12 @@ export const industryRate = (snap, row, year) => {
 };
 
 export const workday = (hours, rate) => {
+  if (!(hours >= 0 && Number.isFinite(hours)) || !(rate > -1 && Number.isFinite(rate))) return null;
   const necessary = hours / (1 + rate);
   return { necessary, surplus: hours - necessary };
 };
 
-export const deflate = (value, cpiThen, cpiNow) => value * (cpiNow / cpiThen);
+export const deflate = (value, cpiThen, cpiNow) => (cpiThen > 0 && cpiNow > 0 ? value * (cpiNow / cpiThen) : null);
 
 export const WAGE_PRICES = 'CWUR0000SA0';
 
@@ -126,13 +130,13 @@ export const minWageYear = (steps, year) => {
   return days ? weighted / days : null;
 };
 
-export const minutes = (price, wage) => (wage > 0 ? (price / wage) * 60 : null);
+export const minutes = (price, wage) => (Number.isFinite(price) && wage > 0 ? (price / wage) * 60 : null);
 
 const sum = (snap, ids, year) => ids.reduce((n, id) => n + (series(snap, id).get(year) ?? 0), 0);
 
 export const classShares = (snap) => {
   const employed = series(snap, 'LNU02000000');
-  return [...employed.keys()].filter((y) => series(snap, 'LNU02032187').has(y)).map((year) => {
+  return [...employed.keys()].filter((y) => employed.get(y) > 0 && series(snap, 'LNU02032187').has(y)).map((year) => {
     const total = employed.get(year);
     return {
       year,
@@ -144,27 +148,27 @@ export const classShares = (snap) => {
 };
 
 export const reserveLayers = (snap) => {
-  const marginal = series(snap, 'LNU05026642');
-  return [...marginal.keys()].map((year) => {
-    const unemployed = series(snap, 'LNU03000000').get(year);
-    const partTime = series(snap, 'LNU02032194').get(year);
-    const discouraged = series(snap, 'LNU05026645').get(year);
+  const [marginal, jobless, short, gone] = ['LNU05026642', 'LNU03000000', 'LNU02032194', 'LNU05026645'].map((id) => series(snap, id));
+  return [...marginal.keys()].filter((year) => [jobless, short, gone].every((m) => m.has(year))).map((year) => {
+    const unemployed = jobless.get(year);
+    const partTime = short.get(year);
+    const discouraged = gone.get(year);
     return {
       year, unemployed, partTime, marginal: marginal.get(year) - discouraged, discouraged, total: unemployed + partTime + marginal.get(year),
     };
   });
 };
 
-export const perThousand = (count, base) => count / (base / 1000);
+export const perThousand = (count, base) => (base > 0 ? count / (base / 1000) : null);
 
 export const shares = (values) => {
   const total = values.reduce((a, b) => a + b, 0);
-  return values.map((v) => v / total);
+  return values.map((v) => (total ? v / total : 0));
 };
 
 const split = (snap, totalCode, parts) => {
   const total = series(snap, totalCode);
-  return [...total.keys()].map((year) => {
+  return [...total.keys()].filter((year) => total.get(year) > 0).map((year) => {
     const all = total.get(year);
     const rows = parts.map(([key, code]) => ({ key, value: series(snap, code).get(year) ?? 0 }));
     rows.push({ key: 'other', value: all - rows.reduce((n, r) => n + r.value, 0) });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  matches, filterTimeline, sortRows, niceTicks, yearOf, longDate, labelStep,
+  matches, filterTimeline, sortRows, niceTicks, yearOf, longDate, labelStep, monthName, quarterName, joined,
 } from '../../src/lib.js';
 
 test('matches needs every term, ignoring case and accents', () => {
@@ -50,6 +50,7 @@ test('yearOf and longDate read partial dates', () => {
   assert.equal(longDate('1935-07-05'), '5 July 1935');
   assert.equal(longDate('1835-06'), 'June 1835');
   assert.equal(longDate('1806'), '1806');
+  assert.equal(longDate('September 30, 2026'), '30 September 2026');
 });
 
 test('labelStep spaces axis labels to fit the width', () => {
@@ -58,4 +59,17 @@ test('labelStep spaces axis labels to fit the width', () => {
   assert.equal(labelStep(42, 290), 5);
   assert.equal(labelStep(5, 600), 1);
   assert.equal(labelStep(300, 200), 50);
+});
+
+test('monthName and quarterName spell out the period codes of the sources', () => {
+  assert.equal(monthName('M01'), 'January');
+  assert.equal(monthName('M11'), 'November');
+  assert.equal(quarterName('2026:Q2'), 'the second quarter of 2026');
+});
+
+test('joined writes a list as text', () => {
+  assert.equal(joined([]), '');
+  assert.equal(joined(['a']), 'a');
+  assert.equal(joined(['a', 'b']), 'a and b');
+  assert.equal(joined(['a', 'b', 'c']), 'a, b and c');
 });

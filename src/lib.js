@@ -30,10 +30,10 @@ export const compact = (v) => {
 
 export const pct = (ratio) => {
   const v = Math.round(ratio * 1000) / 10;
-  return `${v}%`;
+  return `${v || Math.round(ratio * 10000) / 100}%`;
 };
 
-export const usd = (v) => `$${compact(v)}`;
+export const usd = (v) => (v < 0 ? `-$${compact(-v)}` : `$${compact(v)}`);
 
 export const cents = (v) => {
   const n = toNumber(v);
@@ -48,11 +48,12 @@ export const decimal = (v, places = 1) => {
 const WORD_UNITS = [[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million']];
 
 export const wordy = (n) => {
-  const unit = WORD_UNITS.find(([size]) => n >= size);
-  if (!unit) return exact(n);
-  const v = n / unit[0];
+  const i = WORD_UNITS.findIndex(([size]) => n >= size);
+  if (i < 0) return exact(n);
+  const v = n / WORD_UNITS[i][0];
   const digits = v >= 100 ? 0 : v >= 10 ? 1 : 2;
-  return `${Number(v.toFixed(digits))} ${unit[1]}`;
+  const shown = Number(v.toFixed(digits));
+  return shown === 1000 && i > 0 ? `1 ${WORD_UNITS[i - 1][1]}` : `${shown} ${WORD_UNITS[i][1]}`;
 };
 
 export const ordinal = (n) => {
@@ -319,12 +320,12 @@ export const identify = (input) => {
   return null;
 };
 
-export const retry = async (fn, { tries = 3, wait = 1000 } = {}) => {
+export const retry = async (fn, { tries = 3, wait = 1000, again = () => true } = {}) => {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await fn();
     } catch (error) {
-      if (attempt >= tries) throw error;
+      if (attempt >= tries || !again(error)) throw error;
       await new Promise((r) => setTimeout(r, wait * 2 ** (attempt - 1)));
     }
   }
@@ -379,17 +380,37 @@ export const placeName = (name) => {
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 export const longDate = (text) => {
+  const named = /^([A-Z][a-z]+) (\d+),? (\d{4})$/.exec(text);
+  if (named) return `${named[2]} ${named[1]} ${named[3]}`;
   const [y, m, d] = String(text).split('-');
   if (!m) return y;
   const month = MONTHS[Number(m) - 1];
   return d ? `${Number(d)} ${month} ${y}` : `${month} ${y}`;
 };
 
+const longDay = (time) => longDate(time.slice(0, 10));
+
+export const dataDates = ({ generated, asOf = {} }) => {
+  const [first, last] = [Object.values(asOf).sort()[0] ?? generated, generated].map(longDay);
+  return first === last ? `Data as of ${last}` : `Data from ${first} to ${last}`;
+};
+
+export const monthName = (period) => MONTHS[Number(period.slice(1)) - 1];
+
+const QUARTERS = ['first', 'second', 'third', 'fourth'];
+
+export const quarterName = (date) => {
+  const [year, quarter] = date.split(':Q');
+  return `the ${QUARTERS[Number(quarter) - 1]} quarter of ${year}`;
+};
+
+export const joined = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+
 export const LENSES = [
-  { id: 'all', label: 'Everything', hint: 'Every section, in the order of the argument' },
-  { id: 'labor', label: 'Labor', hint: 'Hours, wages, unemployment, unions and strikes' },
-  { id: 'capital', label: 'Capital', hint: 'Surplus, profit, accumulation, concentration and wealth' },
-  { id: 'state', label: 'State', hint: 'Law, taxes, the minimum wage, lobbying and the timeline' },
+  { id: 'all', label: 'All sections' },
+  { id: 'labor', label: 'Labor' },
+  { id: 'capital', label: 'Capital' },
+  { id: 'state', label: 'State' },
 ];
 
 const LENS_IDS = new Set(LENSES.map((l) => l.id));
@@ -418,8 +439,11 @@ const STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
 export const labelStep = (count, width, gap = 32) =>
   STEPS.find((step) => Math.ceil(count / step) * gap <= width) ?? STEPS.at(-1);
 
+export const nearestIndex = (values, target) => values.reduce((best, v, i) => (Math.abs(v - target) < Math.abs(values[best] - target) ? i : best), 0);
+
 export const waffle = (parts, cells = 100) => {
   const total = parts.reduce((sum, p) => sum + p.value, 0);
+  if (!(total > 0)) return [];
   const raw = parts.map((p) => (p.value / total) * cells);
   const counts = raw.map(Math.floor);
   const order = raw.map((r, i) => ({ i, rest: r - Math.floor(r) })).sort((a, b) => b.rest - a.rest || a.i - b.i);

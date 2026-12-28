@@ -4,7 +4,7 @@ import {
 } from './facts.js';
 import {
   exact, compact, pct, usd, cents, identify, matches, filterTimeline, sortRows, LENSES, readLens, inLens, lensSearch, yearOf,
-  BLS_SURVEYS, placeName,
+  BLS_SURVEYS, placeName, longDate, dataDates, monthName, quarterName, joined,
 } from './lib.js';
 import {
   PRICES, LOBBY, DFA_GROUPS, BLS_SERIES, NIPA, FIXED,
@@ -17,7 +17,7 @@ import {
   percentOf, prisonRates, worldShares, perResidents,
 } from './calc.js';
 import {
-  columns, dotplot, stackedArea, miniArea, waffle, lines, timeline, observeFigures, countUp, tipLines, dumbbell, splitBars,
+  columns, dotplot, stackedArea, miniArea, waffle, lines, timeline, tip, tipLines, dumbbell, splitBars,
 } from './charts.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -38,10 +38,11 @@ const h = (tag, props = {}, ...kids) => {
 };
 
 const ext = (href, text, props = {}) => h('a', { href, target: '_blank', rel: 'noopener', ...props }, text);
-const cite = (key) => ext(SOURCES[key], 'source', { class: 'src', title: SOURCES[key] });
-const fill = (sel, ...nodes) => $(sel).replaceChildren(...nodes);
+const cite = (key) => ext(SOURCES[key], 'Source', { class: 'src', title: SOURCES[key] });
+const citeRow = (key) => ext(SOURCES[key], 'Source', { class: 'src rowlink', title: SOURCES[key] });
+const rowLink = (href, text) => ext(href, text, { class: 'rowlink' });
+const fill = (sel, ...nodes) => $(sel).replaceChildren(...nodes.filter(Boolean));
 const CAT = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--data)', 'var(--data-2)'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const bls = (id) => `https://data.bls.gov/timeseries/${id}`;
 const pts = (map, f = (v) => v) => [...map].sort((a, b) => a[0] - b[0]).map(([x, v]) => ({ x, y: f(v) }));
 const lastOf = (map) => {
@@ -52,8 +53,8 @@ const firstOf = (map) => {
   const year = Math.min(...map.keys());
   return [year, map.get(year)];
 };
-const month = (l) => `${MONTHS[Number(l.period.slice(1)) - 1]} ${l.year}`;
-const percent = (v) => `${Number(v.toFixed(1))}%`;
+const month = (l) => `${monthName(l.period)} ${l.year}`;
+const percent = (v) => pct(v / 100);
 const hrs = (v) => `${Number(v.toFixed(1))}`;
 const dollars = (v) => `$${exact(v)}`;
 
@@ -63,36 +64,43 @@ const LAST = ACC.at(-1);
 const CPI = series(snapshot, WAGE_PRICES);
 const [CPI_YEAR, CPI_NOW] = lastOf(CPI);
 const real = (value, year) => deflate(value, CPI.get(year), CPI_NOW);
+const NOW = new Date(snapshot.generated).getUTCFullYear();
 
-const state = { query: '', tags: new Set(), lens: 'all' };
+const state = { query: '', tags: new Set(), lens: 'all', partial: false };
 
 const renderHead = () => {
-  const day = new Date(snapshot.generated).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  $('#stamp').textContent = `Data as of ${day}. Rebuilt every Sunday from BLS, BEA, Census, the Federal Reserve and lobbying disclosures.`;
-  for (const node of $$('[data-finding]')) node.textContent = F[node.dataset.finding];
+  $('#stamp').textContent = dataDates(snapshot);
+  for (const node of $$('[data-finding]')) node.textContent = `${F[node.dataset.finding]}.`;
+};
+
+const yearly = (id, format) => {
+  const [year, value] = lastOf(series(snapshot, id));
+  return `${format(value)} in ${year}`;
+};
+
+const monthly = (id) => {
+  const { latest } = snapshot.bls[id];
+  return `${percent(latest.value)} in ${month(latest)}`;
 };
 
 const renderLede = () => {
   const [year, nonag] = lastOf(series(snapshot, 'LNU02032187'));
-  const workers = (nonag + series(snapshot, 'LNU02032184').get(year)) * 1000;
-  countUp($('[data-hero="workers"]'), workers);
-  const b = (text) => h('b', {}, text);
-  const top1 = snapshot.wealth.quarters.at(-1)['Net worth'];
-  fill('#lede-text',
-    `In ${LAST.year} nonfinancial corporations paid `, b(`${usd(LAST.v * 1e6)} to production and nonsupervisory workers`), ' out of ', b(`${usd(LAST.nva * 1e6)} of net value added`),
-    ', leaving ', b(`${usd(LAST.s * 1e6)} of surplus value`), ': ', b(`${cents(LAST.rate)} for every dollar of variable capital`),
-    `. The top 1% of households hold ${pct(top1.TopPt1 + top1.RemainingTop1)} of net worth; the bottom half hold ${pct(top1.Bottom50)}.`);
-  const ue = snapshot.bls.LNU04000000.latest;
-  const u6 = snapshot.bls.LNU03327709.latest;
-  const items = [
-    [`Unemployed, ${month(ue)}`, `${ue.value}%`, null],
-    [`U-6, ${month(u6)}`, `${u6.value}%`, null],
-    [`Union members, ${lastOf(series(snapshot, 'LUU0204899600'))[0]}`, `${lastOf(series(snapshot, 'LUU0204899600'))[1]}%`, null],
-    [`Major strikes, ${lastOf(series(snapshot, 'WSU100'))[0]}`, exact(lastOf(series(snapshot, 'WSU100'))[1]), null],
-    [`Killed at work, ${lastOf(series(snapshot, 'FAU00X00000080N00'))[0]}`, exact(lastOf(series(snapshot, 'FAU00X00000080N00'))[1]), null],
-    [`Rate of profit, ${LAST.year}`, pct(LAST.profit), null],
-  ];
-  fill('#ticker', ...items.map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value))));
+  const quarter = snapshot.wealth.quarters.at(-1);
+  const worth = (value) => `${pct(value)} in ${quarter.date.replace(':', ' ')}`;
+  const top = quarter['Net worth'];
+  const stats = {
+    workers: `${exact((nonag + series(snapshot, 'LNU02032184').get(year)) * 1000)} in ${year}`,
+    unemployment: monthly('LNU04000000'),
+    u6: monthly('LNU03327709'),
+    unions: yearly('LUU0204899600', percent),
+    strikes: yearly('WSU100', exact),
+    deaths: yearly('FAU00X00000080N00', exact),
+    surplus: `${cents(LAST.rate)} in ${LAST.year}`,
+    profit: `${pct(LAST.profit)} in ${LAST.year}`,
+    top1: worth(top.TopPt1 + top.RemainingTop1),
+    bottom50: worth(top.Bottom50),
+  };
+  for (const node of $$('[data-stat]')) node.textContent = stats[node.dataset.stat];
 };
 
 const renderHours = () => {
@@ -100,7 +108,7 @@ const renderHours = () => {
   const old = HIST.hoursBls.rows.map(([x, y]) => ({ x, y }));
   const ces = pts(series(snapshot, 'CEU3000000007'));
   const long = peak(ces.map((p) => ({ ...p })), 'y');
-  $('#hours-dek').textContent = `${rees[0].x}: ${rees[0].y} hours a week. ${old[0].x}: ${old[0].y} for production workers. ${ces.at(-1).x}: ${ces.at(-1).y}. The longest week in the BLS series since ${ces[0].x} was ${long.y} hours, in ${long.x}.`;
+  $('#hours-dek').textContent = `Production workers averaged ${hrs(old[0].y)} hours in ${old[0].x}. In the BLS series, which starts in ${ces[0].x}, the longest week was ${hrs(long.y)} hours, in ${long.x}.`;
   const find = (list, yr) => list.find((p) => p.x === yr);
   lines({
     mount: $('#hours-chart'),
@@ -114,9 +122,9 @@ const renderHours = () => {
     ],
     aria: 'Average weekly hours in manufacturing, 1890 to now',
     describe: (yr) => tipLines(String(yr), 'average weekly hours, manufacturing',
-      find(rees, yr) ? `All workers ${find(rees, yr).y} (D 765)` : null,
-      find(old, yr) ? `Production workers ${find(old, yr).y} (D 803)` : null,
-      find(ces, yr) ? `BLS ${find(ces, yr).y}` : null,
+      find(rees, yr) ? `All workers ${hrs(find(rees, yr).y)} (D 765)` : null,
+      find(old, yr) ? `Production workers ${hrs(find(old, yr).y)} (D 803)` : null,
+      find(ces, yr) ? `BLS ${hrs(find(ces, yr).y)}` : null,
       find(ces, yr) ? { href: bls('CEU3000000007'), text: 'Open at BLS' } : { href: SOURCES.hsus, text: 'Historical Statistics' }),
   });
   const ot = pts(series(snapshot, 'CEU3000000009'));
@@ -124,7 +132,7 @@ const renderHours = () => {
     mount: $('#overtime-chart'), scale: 'linear', yFormat: (v) => String(v), height: 220, labelW: 70,
     series: [{ label: 'Overtime', rows: ot, alt: true }],
     aria: 'Average weekly overtime hours in manufacturing',
-    describe: (yr) => tipLines(`${find(ot, yr).y} hours`, `overtime per week, ${yr}`, { href: bls('CEU3000000009'), text: 'Open at BLS' }),
+    describe: (yr) => tipLines(`${hrs(find(ot, yr).y)} hours`, `overtime per week, ${yr}`, { href: bls('CEU3000000009'), text: 'Open at BLS' }),
   });
   const jobs = pts(series(snapshot, 'LNU02026620'));
   const count = series(snapshot, 'LNU02026619');
@@ -132,7 +140,7 @@ const renderHours = () => {
     mount: $('#jobs-chart'), scale: 'linear', yFormat: (v) => `${v}%`, height: 220, labelW: 70,
     series: [{ label: 'Two jobs+', rows: jobs }],
     aria: 'Multiple jobholders as a percent of the employed',
-    describe: (yr) => tipLines(`${find(jobs, yr).y}%`, `of the employed, ${yr}`, `${exact(count.get(yr) * 1000)} people`, { href: bls('LNU02026620'), text: 'Open at BLS' }),
+    describe: (yr) => tipLines(percent(find(jobs, yr).y), `of the employed, ${yr}`, `${exact(count.get(yr) * 1000)} people`, { href: bls('LNU02026620'), text: 'Open at BLS' }),
   });
 };
 
@@ -146,20 +154,20 @@ const renderDivision = () => {
   const rows = years.map((year) => {
     const r = ACC.find((a) => a.year === year);
     const hours = weekHours(year);
-    if (!r || hours === null) return null;
-    const d = workday(hours, r.rate);
+    const d = r && hours !== null ? workday(hours, r.rate) : null;
+    if (!d) return null;
     return { key: year, label: String(year), a: d.necessary, b: d.surplus, hours, rate: r.rate };
   }).filter(Boolean);
   const first = rows[0];
   const most = peak(rows, 'b');
   const least = peak(rows, 'b', 'min');
-  $('#division-dek').textContent = `${first.key}: ${hrs(first.b)} of ${first.hours} hours matched surplus value. Most in the years shown: ${hrs(most.b)} hours in ${most.key}. Fewest: ${hrs(least.b)} in ${least.key}.`;
+  $('#division-dek').textContent = `In ${first.key}, ${hrs(first.b)} of ${hrs(first.hours)} hours matched surplus value. Among the years shown, the hours that matched surplus value were highest in ${most.key}, at ${hrs(most.b)}, and lowest in ${least.key}, at ${hrs(least.b)}.`;
   splitBars({
     mount: $('#division-chart'),
     rows,
     labels: ['Hours matching wages', 'Hours matching surplus value'],
     aria: 'The manufacturing week divided in the ratio of wages to surplus value',
-    describe: (r) => tipLines(`${r.hours} hours`, `manufacturing week, ${r.key}`, `${hrs(r.a)} hours match wages`, `${hrs(r.b)} hours match surplus value`, `${cents(r.rate)} of surplus value per dollar of variable capital`),
+    describe: (r) => tipLines(`${hrs(r.hours)} hours`, `manufacturing week, ${r.key}`, `${hrs(r.a)} hours match wages`, `${hrs(r.b)} hours match surplus value`, `${cents(r.rate)} of surplus value per dollar of variable capital`),
   });
 };
 
@@ -172,7 +180,7 @@ const renderSurplus = () => {
   const rate = ACC.map((r) => ({ x: r.year, y: r.rate, r }));
   const hi = peak(rate, 'y');
   const lo = peak(rate, 'y', 'min');
-  $('#surplus-dek').textContent = `Nonfinancial corporations, ${LAST.year}: ${usd(LAST.nva * 1e6)} of net value added. Variable capital, the pay of production and nonsupervisory workers outside trade, finance and real estate: ${usd(LAST.v * 1e6)}, ${pct(LAST.share)} of ${usd(LAST.comp * 1e6)} in compensation. Surplus value: ${usd(LAST.s * 1e6)}.`;
+  $('#surplus-dek').textContent = `They had ${usd(LAST.nva * 1e6)} of net value added in ${LAST.year} and paid ${usd(LAST.comp * 1e6)} in compensation. Variable capital, the pay of production and nonsupervisory workers outside trade, finance and real estate, was ${pct(LAST.share)} of compensation, or ${usd(LAST.v * 1e6)}. Surplus value was ${usd(LAST.s * 1e6)}.`;
   lines({
     mount: $('#rate-chart'),
     scale: 'linear',
@@ -184,7 +192,7 @@ const renderSurplus = () => {
     describe: (yr) => {
       const r = ACC.find((a) => a.year === yr);
       return tipLines(`${cents(r.rate)} per $1 of variable capital`, String(yr), `Net value added ${usd(r.nva * 1e6)}`, `Compensation of all employees ${usd(r.comp * 1e6)}`,
-        `Variable capital ${usd(r.v * 1e6)}, ${pct(r.share)}`, `Surplus value ${usd(r.s * 1e6)}`, { href: SOURCES.beaNipa, text: 'NIPA Table 1.14' });
+        `Variable capital ${usd(r.v * 1e6)}, ${pct(r.share)} of compensation`, `Surplus value ${usd(r.s * 1e6)}`, { href: SOURCES.beaNipa, text: 'NIPA Table 1.14' });
     },
   });
   const negative = ACC.findLast((r) => Object.values(r.parts).some((v) => v < 0));
@@ -196,9 +204,9 @@ const renderSurplus = () => {
     series: Object.keys(PART_LABELS).map((key, i) => ({ key, label: PART_LABELS[key], color: CAT[i], values: rows.map((r) => (r.parts[key] / r.s) * 100) })),
     format: percent,
     max: 100,
-    aria: 'Where surplus value goes, percent',
+    aria: 'Parts of surplus value, percent',
   });
-  $('#parts-chart').nextElementSibling.textContent = `Where surplus value goes, ${from} on, percent of the total each year: the pay of supervisors, managers, officers and trade staff, taxes on production, net interest, business transfers, taxes on corporate income, dividends and undistributed profits.${negative ? ' Earlier years include negative profits.' : ''} Source: BEA NIPA Table 1.14, lines 20 to 31.`;
+  $('#parts-caption').textContent = `Parts of surplus value from ${from} on, percent of the total each year. They are the pay of supervisors, managers, officers and trade staff, taxes on production, net interest, business transfers, taxes on corporate income, dividends and undistributed profits.${negative ? ' Earlier years include negative profits and are not shown.' : ''} Source: BEA NIPA Table 1.14, lines 20 to 31.`;
 };
 
 const renderIndustries = () => {
@@ -210,7 +218,7 @@ const renderIndustries = () => {
     key: x.r.label, label: x.label, a: x.rates[i].rate, b: x.rates[j].rate, r: x.r, now: x.rates[j],
   }));
   const sorted = sortRows(list, 'b', 'desc');
-  $('#industries-dek').textContent = `Surplus value per dollar of variable capital, ${years[i]} and ${years[j]}, for ${list.length} industries that produce goods and services for sale. Value added is net of depreciation.`;
+  $('#industries-dek').textContent = `The chart shows ${years[i]} and ${years[j]} for ${list.length} industries that produce goods and services for sale. Value added is net of depreciation.`;
   dumbbell({
     mount: $('#industry-chart'),
     rows: sorted,
@@ -222,20 +230,16 @@ const renderIndustries = () => {
       `Value added ${usd((r.r.comp[j] + r.r.taxes[j] + r.r.gos[j]) * 1e6)}`, `Depreciation ${usd(r.now.depreciation * 1e6)}`,
       `Variable capital ${usd(r.now.v * 1e6)}`, `Surplus value ${usd(r.now.s * 1e6)}`),
   });
-  $('#industry-caption').textContent = `Value added less depreciation and variable capital, per dollar of variable capital, log scale. Variable capital is the industry’s compensation times the share of its wages paid to production and nonsupervisory workers. Trade, finance, insurance, real estate, farms and government are left out; value added includes the income of proprietors and partnerships. Sources: BEA GDP by Industry Table TVA113, published ${published}; Fixed Assets Table 3.4ESI; NIPA Table 6.3D; BLS aggregate weekly payrolls.`;
+  $('#industry-caption').textContent = `Surplus value per dollar of variable capital, log scale. Surplus value is value added less depreciation and variable capital. Variable capital is the industry's compensation times the share of its wages paid to production and nonsupervisory workers. Trade, finance, insurance, real estate, farms and government are left out. Value added includes the income of proprietors and partnerships. Sources: BEA GDP by Industry Table TVA113, published ${longDate(published)}; Fixed Assets Table 3.4ESI; NIPA Table 6.3D; BLS aggregate weekly payrolls.`;
 };
 
 const renderProductivity = () => {
-  const pay = realEarnings(snapshot);
+  const measures = ['PRS85006093', 'PRS85006153'].map((id) => series(snapshot, id));
+  const pay = realEarnings(snapshot).filter((p) => measures.every((m) => m.has(p.year)));
   const y0 = pay[0].year;
-  const index = (id) => {
-    const m = series(snapshot, id);
-    return pts(m).filter((p) => p.x >= y0).map((p) => ({ x: p.x, y: (p.y / m.get(y0)) * 100 }));
-  };
-  const out = index('PRS85006093');
-  const comp = index('PRS85006153');
+  const [out, comp] = measures.map((m) => pay.map((p) => ({ x: p.year, y: (m.get(p.year) / m.get(y0)) * 100 })));
   const pns = pay.map((p) => ({ x: p.year, y: (p.v / pay[0].v) * 100 }));
-  $('#productivity-dek').textContent = `Indexes, ${y0} = 100. In ${out.at(-1).x}: output per hour ${Math.round(out.at(-1).y)}, real hourly compensation of all employees ${Math.round(comp.at(-1).y)}, real hourly earnings of production and nonsupervisory workers ${Math.round(pns.at(-1).y)}.`;
+  $('#productivity-dek').textContent = `The chart sets ${y0} to 100. In ${out.at(-1).x} output per hour was at ${Math.round(out.at(-1).y)}, real hourly compensation of all employees at ${Math.round(comp.at(-1).y)}, and real hourly earnings of production and nonsupervisory workers at ${Math.round(pns.at(-1).y)}.`;
   const at = (list, yr) => list.find((p) => p.x === yr)?.y;
   lines({
     mount: $('#productivity-chart'),
@@ -253,7 +257,7 @@ const renderWages = () => {
   const ahe = series(snapshot, 'CEU0500000008');
   const rows = [...ahe].filter(([y]) => CPI.has(y)).sort((a, b) => a[0] - b[0]).map(([year, v]) => ({ year, nominal: v, real: real(v, year) }));
   const top = peak(rows, 'real');
-  $('#wages-dek').textContent = `Average hourly earnings of production and nonsupervisory employees: ${cents(rows[0].nominal)} in ${rows[0].year}, which is ${cents(rows[0].real)} in ${CPI_YEAR} prices. ${rows.at(-1).year}: ${cents(rows.at(-1).nominal)}.`;
+  $('#wages-dek').textContent = `In the dollars of each year, average hourly earnings were ${cents(rows[0].nominal)} in ${rows[0].year} and ${cents(rows.at(-1).nominal)} in ${rows.at(-1).year}.`;
   columns({
     mount: $('#real-wage-chart'),
     rows,
@@ -266,7 +270,7 @@ const renderWages = () => {
     aria: 'Real and nominal average hourly earnings',
     describe: (r) => tipLines(cents(r.real), `${r.year}, in ${CPI_YEAR} dollars`, `${cents(r.nominal)} at the time`, { href: bls('CEU0500000008'), text: 'Open at BLS' }),
   });
-  $('#real-wage-caption').textContent = `Average hourly earnings, private-sector production and nonsupervisory employees, in ${CPI_YEAR} dollars (bars) and at the time (red). Deflated with the CPI-W annual average, the price index for urban wage earners and clerical workers. Sources: BLS CEU0500000008, CWUR0000SA0.`;
+  $('#real-wage-caption').textContent = `Average hourly earnings, private-sector production and nonsupervisory employees, in ${CPI_YEAR} dollars (bars) and in the dollars of each year (red). Deflated with the CPI-W annual average, the price index for urban wage earners and clerical workers. Sources: BLS CEU0500000008, CWUR0000SA0.`;
   const mins = realMinimum(snapshot);
   const at = (yr) => mins.find((m) => m.year === yr);
   lines({
@@ -291,7 +295,7 @@ const renderSpread = () => {
   const p50 = deflated('LEU0252881500').filter((p) => p.x >= p10[0].x);
   const p90 = deflated('LEU0252911500');
   const at = (list, yr) => list.find((p) => p.x === yr);
-  $('#spread-dek').textContent = `Usual weekly earnings of full-time wage and salary workers in ${CPI_YEAR} dollars. ${p10[0].x}: ${dollars(p10[0].y)} at the 10th percentile, ${dollars(p90[0].y)} at the 90th. ${p10.at(-1).x}: ${dollars(p10.at(-1).y)} and ${dollars(p90.at(-1).y)}.`;
+  $('#spread-dek').textContent = `In ${CPI_YEAR} dollars, full-time wage and salary workers at the 10th percentile earned ${dollars(p10[0].y)} a week in ${p10[0].x} and ${dollars(p10.at(-1).y)} in ${p10.at(-1).x}. At the 90th percentile they earned ${dollars(p90[0].y)} and ${dollars(p90.at(-1).y)}.`;
   lines({
     mount: $('#deciles-chart'),
     scale: 'linear',
@@ -309,7 +313,7 @@ const renderSpread = () => {
     const values = years.map((y) => m.get(y));
     return h('div', { class: 'panel', 'data-search': `${label} weekly earnings` },
       h('h4', {}, ext(bls(id), label)),
-      h('p', {}, `${dollars(values.at(-1))} a week in ${years.at(-1)} · ${dollars(values[0])} in ${years[0]}`),
+      h('p', {}, `${dollars(values[0])} a week in ${years[0]} and ${dollars(values.at(-1))} in ${years.at(-1)}`),
       miniArea({ years, values, describe: (yr, v) => tipLines(dollars(v), `${label}, ${yr}`) }));
   }));
 };
@@ -326,7 +330,7 @@ const renderBasket = () => {
     };
   });
   const latest = rows[0].y1;
-  $('#basket-dek').textContent = `Average retail price divided by average hourly earnings of production and nonsupervisory workers, in minutes. ${rows.filter((r) => r.b < r.a).length} of ${rows.length} items take fewer minutes in ${latest} than in their first year.`;
+  $('#basket-dek').textContent = `The minutes are the average retail price divided by the average hourly earnings of production and nonsupervisory workers. Of the ${rows.length} items, ${rows.filter((r) => r.b < r.a).length} took fewer minutes in ${latest} than in their first year.`;
   dumbbell({
     mount: $('#basket-chart'),
     rows: sortRows(rows, 'b', 'desc'),
@@ -337,32 +341,39 @@ const renderBasket = () => {
     describe: (r) => tipLines(`${r.b.toFixed(1)} minutes`, `${r.label}, ${r.y1}`, `${cents(r.p1)} at ${cents(ahe.get(r.y1))} an hour`, `${r.y0}: ${r.a.toFixed(1)} minutes, ${cents(r.p0)} at ${cents(ahe.get(r.y0))} an hour`,
       { href: bls(r.key), text: 'Open at BLS' }),
   });
-  $('#basket-caption').textContent = 'Minutes of work at average hourly earnings, first year of each price series (grey) and latest (red), log scale. Electricity per 100 kWh. Sources: BLS Average Price Data; CEU0500000008.';
+  $('#basket-caption').textContent = 'Minutes of work at average hourly earnings, first year of each price series (gray) and latest (red), log scale. Electricity per 100 kWh. Sources: BLS Average Price Data; CEU0500000008.';
 };
 
-const histTable = (sel, table, format = exact) => fill(sel,
-  h('caption', {}, `${table.title}. Historical Statistics ${table.series}. `, cite(table.src)),
-  h('thead', {}, h('tr', {}, table.columns.map((c) => h('th', { scope: 'col' }, c)))),
-  h('tbody', {}, table.rows.map((r) => h('tr', { 'data-search': `${table.title} ${r[0]}` },
-    r.map((v, i) => h('td', { class: i ? 'n' : null }, i === 0 ? String(v) : v === null ? '—' : format(v, i)))))));
+const table = (sel, caption, head, rows) => {
+  for (const row of rows) {
+    [...row.cells].forEach((cell, i) => {
+      cell.dataset.th = head[i];
+      if (/^—?$/.test(cell.textContent)) cell.dataset.empty = '';
+    });
+  }
+  fill(sel,
+    h('caption', {}, caption),
+    h('thead', {}, h('tr', {}, head.map((t, i) => h('th', { scope: 'col', class: rows.some((row) => row.cells[i]?.classList.contains('n')) ? 'n' : null }, t)))),
+    h('tbody', {}, rows));
+};
 
-const factTable = (sel, table, format) => fill(sel,
-  h('caption', {}, `${table.title}. ${table.series}. `, cite(table.src)),
-  h('thead', {}, h('tr', {}, table.columns.map((c) => h('th', { scope: 'col' }, c)))),
-  h('tbody', {}, table.rows.map((r) => h('tr', { 'data-search': `${table.title} ${r.join(' ')}` },
-    r.map((v, i) => h('td', { class: i && typeof v === 'number' ? 'n' : null }, i === 0 ? String(v) : v === null ? '—' : format(v, i)))))));
+const factTable = (sel, data, format = exact, from = '') => table(sel, [`${data.title}. ${from}${data.series}. `, cite(data.src)], data.columns,
+  data.rows.map((r) => h('tr', { 'data-search': `${data.title} ${r.filter((v) => typeof v === 'string' || v === r[0]).join(' ')}` },
+    r.map((v, i) => h('td', { class: i && typeof v === 'number' ? 'n' : null }, i === 0 ? String(v) : v === null ? '—' : format(v, i))))));
+
+const histTable = (sel, data, format) => factTable(sel, data, format, 'Historical Statistics ');
 
 const renderCanal = () => {
   const rows = HIST.erie.rows;
   const laborer = rows.filter((r) => r[1] !== null).map(([x, y]) => ({ x, y }));
   const carpenter = rows.map(([x, , y]) => ({ x, y }));
-  $('#canal-dek').textContent = `Daily rates paid on the Erie Canal, and annual earnings in manufacturing, from the 1975 Historical Statistics. A carpenter’s day paid ${cents(carpenter.at(-1).y)} in ${carpenter.at(-1).x}.`;
+  $('#canal-dek').textContent = `Carpenters on the canal were paid ${cents(carpenter[0].y)} a day in ${carpenter[0].x} and ${cents(carpenter.at(-1).y)} in ${carpenter.at(-1).x}. The daily rates and the annual earnings are from the 1975 Historical Statistics.`;
   const at = (list, yr) => list.find((p) => p.x === yr);
   lines({
     mount: $('#erie-chart'), scale: 'linear', yFormat: (v) => `$${v}`, height: 240, labelW: 92,
     series: [{ label: 'Carpenters', rows: carpenter }, { label: 'Laborers', rows: laborer, alt: true }],
     aria: 'Daily wage rates on the Erie Canal',
-    describe: (yr) => tipLines(String(yr), 'daily rate', at(laborer, yr) ? `Common labor ${cents(at(laborer, yr).y)}` : 'Common labor —', `Carpenters ${cents(at(carpenter, yr).y)}`),
+    describe: (yr) => tipLines(String(yr), 'daily rate', at(laborer, yr) ? `Common labor ${cents(at(laborer, yr).y)}` : null, `Carpenters ${cents(at(carpenter, yr).y)}`),
   });
   columns({
     mount: $('#earnings-chart'),
@@ -372,7 +383,7 @@ const renderCanal = () => {
     height: 200,
     yFormat: (v) => `$${compact(v)}`,
     aria: 'Average annual earnings in manufacturing, 1890 to 1926',
-    describe: (r, prev) => tipLines(`$${exact(r.v)}`, `a year, ${r.year}`, prev ? `${r.v >= prev.v ? '+' : ''}${exact(r.v - prev.v)} on ${prev.year}` : null),
+    describe: (r, prev) => tipLines(`$${exact(r.v)}`, `a year, ${r.year}`, prev ? `${prev.year}: $${exact(prev.v)}` : null),
   });
   histTable('#erie-table', HIST.erie, (v) => cents(v));
   histTable('#earnings-table', HIST.earnings, (v) => `$${exact(v)}`);
@@ -382,7 +393,7 @@ const renderComposition = () => {
   const rows = ACC.filter((r) => r.composition !== null).map((r) => ({ x: r.year, y: r.composition, r }));
   const hi = peak(rows, 'y');
   const lo = peak(rows, 'y', 'min');
-  $('#composition-dek').textContent = `At the end of ${LAST.year - 1}, nonfinancial corporations held ${usd(LAST.fixed * 1e6)} in fixed assets and ${usd(LAST.stock * 1e6)} in inventories. In ${LAST.year} they paid ${usd(LAST.v * 1e6)} in variable capital. Highest ratio: ${cents(hi.y)} in ${hi.x}. Lowest: ${cents(lo.y)} in ${lo.x}.`;
+  $('#composition-dek').textContent = `At the end of ${LAST.year - 1} they held ${usd(LAST.fixed * 1e6)} in fixed assets and ${usd(LAST.stock * 1e6)} in inventories. In ${LAST.year} they paid ${usd(LAST.v * 1e6)} in variable capital. The ratio was highest in ${hi.x}, at ${cents(hi.y)}, and lowest in ${lo.x}, at ${cents(lo.y)}.`;
   lines({
     mount: $('#composition-chart'),
     scale: 'linear',
@@ -404,13 +415,13 @@ const renderProfit = () => {
   const hi = peak(rows, 'y');
   const lo = peak(rows, 'y', 'min');
   const nos = ACC.filter((r) => r.profit !== null).map((r) => ({ x: r.year, y: ((r.parts.interest + r.parts.transfers + r.parts.profitTax + r.parts.dividends + r.parts.retained) / r.C) * 100 }));
-  $('#profit-dek').textContent = 'Surplus value per dollar of constant capital: fixed assets and inventories. The lower line counts net operating surplus only, leaving out taxes on production and the pay of supervisors, managers, officers and trade staff.';
+  $('#profit-dek').textContent = 'The rate is surplus value as a percent of constant capital, which is fixed assets and inventories. The lower line counts net operating surplus only. It leaves out taxes on production and the pay of supervisors, managers, officers and trade staff.';
   lines({
     mount: $('#profit-chart'),
     scale: 'linear',
     yFormat: (v) => `${v}%`,
     labelW: 116,
-    series: [{ label: 's ÷ C', rows, alt: true }, { label: 'Net operating surplus ÷ C', rows: nos, cls: 'mid' }],
+    series: [{ label: 's ÷ C', rows, alt: true }, { label: 'Net surplus ÷ C', rows: nos, cls: 'mid' }],
     annotations: [{ x: hi.x, text: `${hi.x}: ${percent(hi.y)}` }, { x: lo.x, text: `${lo.x}: ${percent(lo.y)}` }],
     aria: 'Rate of profit, nonfinancial corporations',
     describe: (yr) => {
@@ -425,7 +436,7 @@ const renderFinance = () => {
   const dom = series(snapshot, 'A445RC');
   const rows = [...fin].sort((a, b) => a[0] - b[0]).map(([year, v]) => ({ year, v: (v / dom.get(year)) * 100, d: v, t: dom.get(year) }));
   const now = rows.at(-1);
-  $('#finance-dek').textContent = `In ${now.year}, financial corporations took ${usd(now.d * 1e6)} of ${usd(now.t * 1e6)} in domestic corporate profits.`;
+  $('#finance-dek').textContent = `That was ${usd(now.d * 1e6)} of ${usd(now.t * 1e6)}.`;
   columns({
     mount: $('#finance-chart'),
     rows,
@@ -445,7 +456,7 @@ const renderExport = () => {
   const now = rows.at(-1);
   const [ry, rv] = lastOf(series(snapshot, 'W160RC'));
   const part = (id) => usd(series(snapshot, id).get(ry) * 1e6);
-  $('#export-dek').textContent = `${now.x}: ${usd(now.abroad * 1e6)} of ${usd(now.all * 1e6)} in corporate profits came from the rest of the world. Income received on U.S. assets abroad in ${ry}: ${usd(rv * 1e6)}, of which ${part('B3375C')} in dividends, ${part('B3475C')} in reinvested earnings and ${part('A2067C')} in interest.`;
+  $('#export-dek').textContent = `In ${now.x} they were ${usd(now.abroad * 1e6)} of ${usd(now.all * 1e6)}. Income received on U.S. assets abroad was ${usd(rv * 1e6)} in ${ry}. It included ${part('B3375C')} in dividends, ${part('B3475C')} in reinvested earnings and ${part('A2067C')} in interest.`;
   const hi = peak(rows, 'y');
   lines({
     mount: $('#export-chart'),
@@ -472,20 +483,20 @@ const renderAffiliates = () => {
     height: 180,
     yFormat: (v) => (v ? `${v}M` : '0'),
     aria: 'Employment by majority-owned foreign affiliates of U.S. multinationals, millions',
-    describe: (r) => tipLines(`${r.workers} million`, `workers in foreign affiliates, ${r.year}`, `${r.part}% of worldwide employment`),
+    describe: (r) => tipLines(`${hrs(r.workers)} million`, `workers in foreign affiliates, ${r.year}`, `${percent(r.part)} of worldwide employment`),
   });
 };
 
 const renderClaims = () => {
   const list = [
-    { label: 'Foreign claims on the U.S.', ids: CLAIMS[1], alt: true },
+    { label: 'Foreign claims', ids: CLAIMS[1], alt: true },
     { label: 'U.S. claims abroad', ids: CLAIMS[0], cls: 'mid' },
-    { label: 'Direct investment abroad', ids: CLAIMS[2], color: CAT[2] },
+    { label: 'Direct investment', ids: CLAIMS[2], color: CAT[2] },
   ].map((s) => ({ ...s, rows: percentOf(snapshot, s.ids, 'A191RC').map(([x, y]) => ({ x, y })) }));
   const year = list[0].rows.at(-1).x;
   const level = (ids) => ids.reduce((n, id) => n + series(snapshot, id).get(year), 0) * 1e6;
   const [ours, theirs, direct] = CLAIMS.map(level);
-  $('#claims-dek').textContent = `End of ${year}: U.S. claims on the rest of the world ${usd(ours)}, of which direct investment ${usd(direct)}; foreign claims on the U.S. ${usd(theirs)}, ${usd(theirs - ours)} more.`;
+  $('#claims-dek').textContent = `At the end of ${year}, U.S. claims on the rest of the world were ${usd(ours)}, and ${usd(direct)} of that was direct investment. Foreign claims on the U.S. were ${usd(theirs)}, or ${usd(Math.abs(theirs - ours))} ${theirs < ours ? 'less' : 'more'}.`;
   const at = (s, yr) => s.rows.find((p) => p.x === yr);
   lines({
     mount: $('#claims-chart'),
@@ -499,13 +510,13 @@ const renderClaims = () => {
   });
 };
 
-const ECON = [['USA', 'United States'], ['CHN', 'China'], ['EUU', 'European Union'], ['JPN', 'Japan'], ['IND', 'India']];
+const ECON = [['USA', 'United States', 'the United States'], ['CHN', 'China', 'China'], ['EUU', 'European Union', 'the European Union'], ['JPN', 'Japan', 'Japan'], ['IND', 'India', 'India']];
 
 const renderWorld = () => {
   const gdp = worldShares(snapshot, 'NY.GDP.MKTP.CD');
   const list = ECON.map(([c, label], i) => ({ label, rows: gdp[c].map(([x, y]) => ({ x, y })), color: i ? CAT[i] : null, alt: i === 0 }));
   const year = list[0].rows.at(-1).x;
-  $('#world-dek').textContent = `Shares of world GDP in ${year}: ${list.map((s) => `${s.label} ${percent(s.rows.at(-1).y)}`).join(', ')}.`;
+  $('#world-dek').textContent = `In ${year} the shares of ${joined(ECON.slice(2).map((e) => e[2]))} were ${joined(list.slice(2).map((s) => percent(s.rows.at(-1).y)))}.`;
   lines({
     mount: $('#world-chart'),
     scale: 'linear',
@@ -538,7 +549,7 @@ const renderRentier = () => {
   const pay = percentOf(snapshot, ['A034RC'], 'A065RC').map(([x, y]) => ({ x, y }));
   const [year, total] = lastOf(series(snapshot, 'A065RC'));
   const v = (id) => usd(series(snapshot, id).get(year) * 1e6);
-  $('#rentier-dek').textContent = `Personal income in ${year}: ${usd(total * 1e6)}. Interest ${v('A064RC')}, dividends ${v('B703RC')}, rent ${v('A048RC')}; wages and salaries ${v('A034RC')}.`;
+  $('#rentier-dek').textContent = `Personal income in ${year} was ${usd(total * 1e6)}. It included ${v('A064RC')} in interest, ${v('B703RC')} in dividends, ${v('A048RC')} in rent and ${v('A034RC')} in wages and salaries.`;
   const at = (list, yr) => list.find((p) => p.x === yr);
   lines({
     mount: $('#rentier-chart'),
@@ -561,7 +572,7 @@ const renderPopulation = () => {
     key: (r) => r.year,
     value: (r) => r.total,
     overlay: (r) => r.enslaved,
-    yFormat: (t) => `${t}M`,
+    yFormat: (t) => (t ? `${t}M` : '0'),
     aria: 'Population at each census, millions',
     describe: (r) => tipLines(exact(r.raw.total), `counted in ${r.year}`,
       ...(r.raw.black === null ? [] : [`${exact(r.raw.black)} Black`]), ...(r.raw.enslaved === null ? [] : [`${exact(r.raw.enslaved)} enslaved`])),
@@ -569,7 +580,7 @@ const renderPopulation = () => {
   const { year, ages, total } = snapshot.ages;
   const sum = (a, b) => ages.filter(([x]) => x >= a && x <= b).reduce((n, [, v]) => n + v, 0);
   const slave = POP.census.rows.filter((r) => r[3] !== null).at(-1);
-  $('#population-dek').textContent = `${slave[0]}: ${exact(slave[3])} people enslaved, ${pct(slave[3] / slave[1])} of the population. In ${year}: ${exact(total)} residents. Ages 16 to 64: ${exact(sum(16, 64))}, ${pct(sum(16, 64) / total)}. Under 16: ${pct(sum(0, 15) / total)}. 65 and older: ${pct(sum(65, 120) / total)}.`;
+  $('#population-dek').textContent = `In ${slave[0]}, ${exact(slave[3])} people were enslaved, or ${pct(slave[3] / slave[1])} of the population. The Census estimate for ${year} is ${exact(total)} residents. Of these, ${exact(sum(16, 64))} (${pct(sum(16, 64) / total)}) were aged 16 to 64, ${pct(sum(0, 15) / total)} were under 16 and ${pct(sum(65, 120) / total)} were 65 or older.`;
   columns({
     mount: $('#age-chart'),
     rows: ages.map(([age, n]) => ({ age, n: n / 1e6 })),
@@ -577,12 +588,12 @@ const renderPopulation = () => {
     attr: 'age',
     value: (r) => r.n,
     height: 200,
-    yFormat: (t) => `${t}M`,
+    yFormat: (t) => (t ? `${t}M` : '0'),
     highlight: (r) => r.age >= 16 && r.age <= 64,
     aria: 'Population by single year of age, millions',
     describe: (r) => tipLines(exact(r.n * 1e6), `age ${r.age === 100 ? '100 and older' : r.age}, ${year}`),
   });
-  $('#age-caption').textContent = `Resident population by single year of age, July 1, ${year}, millions; ages 16 to 64 in red. The last bar is 100 and older. Source: Census population estimates.`;
+  $('#age-caption').textContent = `Resident population by single year of age on 1 July ${year}, millions, with ages 16 to 64 in red. The last bar is 100 and older. Source: Census population estimates.`;
 };
 
 const renderNativity = () => {
@@ -590,7 +601,7 @@ const renderNativity = () => {
   const fb = series(snapshot, 'LNU01073395');
   const nb = series(snapshot, 'LNU01073413');
   const lf = pts(fb).filter((p) => nb.has(p.x)).map((p) => ({ x: p.x, y: (p.y / (p.y + nb.get(p.x))) * 100, n: p.y * 1000 }));
-  $('#nativity-dek').textContent = `${lf.at(-1).x}: ${exact(lf.at(-1).n)} foreign-born people in the civilian labor force. ${census.at(-1).x} census: ${exact(census.at(-1).n)} foreign-born residents.`;
+  $('#nativity-dek').textContent = `In ${lf.at(-1).x}, ${exact(lf.at(-1).n)} people in the civilian labor force were born abroad. The ${census.at(-1).x} census counted ${exact(census.at(-1).n)} foreign-born residents.`;
   const at = (list, yr) => list.find((p) => p.x === yr);
   lines({
     mount: $('#nativity-chart'),
@@ -616,8 +627,8 @@ const renderPoverty = () => {
   const list = POVERTY.filter(([k]) => snapshot.poverty[k]).map(([k, label, c]) => ({
     key: k, label, rows: snapshot.poverty[k].map(([x, y]) => ({ x, y })), alt: c === null, color: c === null ? null : CAT[c], cls: label ? null : 'faint',
   }));
-  const now = Object.fromEntries(list.map((s) => [s.key, s.rows.at(-1)]));
-  $('#poverty-dek').textContent = `${now['All Races'].x}: ${percent(now['All Races'].y)} of all people were below the poverty line. ${now['Black Alone'].x === now['All Races'].x ? `Black people, ${percent(now['Black Alone'].y)}; Hispanic people, ${percent(now['Hispanic (any race)'].y)}; non-Hispanic white people, ${percent(now['White Alone, Not Hispanic'].y)}.` : ''}`;
+  const all = list.find((s) => s.key === 'All Races').rows.at(-1);
+  $('#poverty-dek').textContent = `The rate for all people was ${percent(all.y)} in ${all.x}.`;
   const name = (s) => s.label || POVERTY.find(([k]) => k === s.key)[0];
   lines({
     mount: $('#poverty-chart'),
@@ -649,7 +660,7 @@ const renderRegions = () => {
   const rows = POP.regions.rows;
   const list = REGIONS.map((label, k) => ({ label, rows: rows.map((r) => ({ x: r[0], y: (r[k + 1] / r[5]) * 100, n: r[k + 1] })), alt: label === 'South', color: label === 'South' ? null : CAT[k + 1] }));
   const last = rows.at(-1);
-  $('#regions-dek').textContent = `${last[0]} census: ${REGIONS.map((label, k) => `${label} ${exact(last[k + 1])}`).join(', ')}.`;
+  $('#regions-dek').textContent = `The ${last[0]} census counted ${joined(REGIONS.map((label, k) => `${exact(last[k + 1])} people in the ${label}`))}.`;
   lines({
     mount: $('#regions-chart'),
     scale: 'linear',
@@ -680,7 +691,7 @@ const renderForce = () => {
   const list = FUNCTIONS.map(([id, label], i) => ({ label, rows: percentOf(snapshot, [id], 'A191RC').map(([x, y]) => ({ x, y })), alt: i === 0, color: i ? CAT[i] : null }));
   const [year] = lastOf(series(snapshot, 'G16008'));
   const v = (id) => usd(series(snapshot, id).get(year) * 1e6);
-  $('#force-dek').textContent = `In ${year}: police ${v('G16009')}, law courts ${v('G16011')}, prisons ${v('G16012')}; national defense ${v('G16007')}; income security ${v('G16034')}.`;
+  $('#force-dek').textContent = `In ${year}, governments spent ${v('G16009')} on police, ${v('G16011')} on law courts and ${v('G16012')} on prisons. They spent ${v('G16007')} on national defense and ${v('G16034')} on income security.`;
   const at = (s, yr) => s.rows.find((p) => p.x === yr);
   lines({
     mount: $('#force-chart'),
@@ -712,7 +723,7 @@ const renderPolice = () => {
   const officers = rows.map((r) => ({ x: r.year, y: r.rates[0] }));
   const guards = rows.map((r) => ({ x: r.year, y: r.rates[1] }));
   const now = rows.at(-1);
-  $('#police-dek').textContent = `${now.year}: ${exact(now.counts[0])} full-time police officers and ${exact(now.counts[1])} full-time corrections employees in local governments.`;
+  $('#police-dek').textContent = `Local governments had ${exact(now.counts[0])} full-time police officers and ${exact(now.counts[1])} full-time corrections employees in ${now.year}.`;
   const at = (list, yr) => list.find((p) => p.x === yr);
   lines({
     mount: $('#officers-chart'),
@@ -724,20 +735,20 @@ const renderPolice = () => {
     aria: 'Local government police officers and corrections employees per 10,000 residents',
     describe: (yr) => {
       const r = rows.find((x) => x.year === yr);
-      return tipLines(String(yr), 'per 10,000 residents', `Police officers ${hrs(at(officers, yr).y)}, ${exact(r.counts[0])}`, `Corrections ${hrs(at(guards, yr).y)}, ${exact(r.counts[1])}`);
+      return tipLines(String(yr), 'per 10,000 residents', `Police officers ${hrs(at(officers, yr).y)} (${exact(r.counts[0])} in all)`, `Corrections ${hrs(at(guards, yr).y)} (${exact(r.counts[1])} in all)`);
     },
   });
   const have = new Set(rows.map((r) => r.year));
   const gaps = Array.from({ length: now.year - rows[0].year }, (_, i) => rows[0].year + i).filter((y) => !have.has(y));
-  const list = gaps.length > 1 ? `${gaps.slice(0, -1).join(', ')} and ${gaps.at(-1)}` : String(gaps[0]);
-  $('#officers-caption').textContent = `Full-time employees of local governments per 10,000 residents: police officers with power of arrest, and corrections employees, ${rows[0].year} to ${now.year}. Not shown: ${list}. Sources: Census Annual Survey of Public Employment and Payroll, local government tables; BEA NIPA Table 2.1, line 40.`;
+  const missing = gaps.length ? ` No figures are shown for ${joined(gaps)}.` : '';
+  $('#officers-caption').textContent = `Full-time employees of local governments per 10,000 residents, ${rows[0].year} to ${now.year}. Police officers are those with power of arrest.${missing} Sources: Census Annual Survey of Public Employment and Payroll, local government tables; BEA NIPA Table 2.1, line 40.`;
 };
 
 const renderPrisons = () => {
   const rows = prisonRates(snapshot, ORDER.prisonsEarly.rows);
   const top = peak(rows, 'rate');
   const split = rows.find((r) => r.year > ORDER.prisonsEarly.rows.at(-1)[0])?.year;
-  $('#prisons-dek').textContent = `${rows.at(-1).year}: ${exact(rows.at(-1).prisoners)} sentenced prisoners. ${top.year}: ${exact(top.prisoners)}. ${rows[0].year}: ${exact(rows[0].prisoners)}.`;
+  $('#prisons-dek').textContent = `The number of sentenced prisoners was ${joined([...new Set([rows[0], top, rows.at(-1)])].map((r) => `${exact(r.prisoners)} in ${r.year}`))}.`;
   columns({
     mount: $('#prison-chart'),
     rows,
@@ -749,14 +760,14 @@ const renderPrisons = () => {
     aria: 'Sentenced prisoners per 100,000 residents',
     describe: (r) => tipLines(`${Math.round(r.rate)} per 100,000`, String(r.year), `${exact(r.prisoners)} sentenced prisoners`),
   });
-  $('#prison-caption').textContent = `Sentenced prisoners in state and federal institutions per 100,000 residents. To ${split - 1}: rates published by BJS. From ${split}: prisoners under state and federal jurisdiction with sentences of more than a year, divided by the BEA midyear population. Sources: BJS, Prisoners 1925-81; BJS National Prisoner Statistics; BEA NIPA Table 2.1, line 40.`;
+  $('#prison-caption').textContent = `Sentenced prisoners in state and federal institutions per 100,000 residents. The rates to ${split - 1} are those that BJS published. The rates from ${split} are prisoners under state and federal jurisdiction with sentences of more than a year, divided by the BEA midyear population. Sources: BJS, Prisoners 1925-81; BJS National Prisoner Statistics; BEA NIPA Table 2.1, line 40.`;
 };
 
 const renderRemovals = () => {
   const rows = ORDER.removals.rows.map(([year, removed, returned]) => ({ year, removed, returned }));
   const top = peak(rows, 'removed');
   const now = rows.at(-1);
-  $('#removals-dek').textContent = `${now.year}: ${exact(now.removed)} removals and ${exact(now.returned)} returns. Most removals in one year: ${exact(top.removed)}, in ${top.year}.`;
+  $('#removals-dek').textContent = `There were ${exact(now.returned)} returns in ${now.year}.`;
   columns({
     mount: $('#removals-chart'),
     rows,
@@ -772,7 +783,7 @@ const renderRemovals = () => {
 const renderDeployments = () => {
   const rows = ORDER.deployments.rows.map(([decade, n]) => ({ decade, n }));
   const total = rows.reduce((s, r) => s + r.n, 0);
-  $('#deployments-dek').textContent = `${exact(total)} entries from 1798 to April 2023. ${rows.filter((r) => r.decade >= 1990).reduce((s, r) => s + r.n, 0)} of them began in 1990 or later.`;
+  $('#deployments-dek').textContent = `The list has ${exact(total)} entries from 1798 to April 2023, and ${exact(rows.filter((r) => r.decade >= 1990).reduce((s, r) => s + r.n, 0))} of them began in 1990 or later.`;
   columns({
     mount: $('#deploy-chart'),
     rows,
@@ -782,7 +793,7 @@ const renderDeployments = () => {
     value: (r) => r.n,
     height: 200,
     aria: 'Uses of U.S. armed forces abroad by decade',
-    describe: (r) => tipLines(String(r.n), `instances begun in the ${r.decade}s`),
+    describe: (r) => tipLines(String(r.n), `${r.n === 1 ? 'instance' : 'instances'} begun in the ${r.decade}s`),
   });
 };
 
@@ -790,7 +801,7 @@ const renderDetention = () => {
   const rows = ORDER.detention.rows.map(([year, adp, months]) => ({ year, adp, months, partial: months < 12 }));
   const lo = peak(rows, 'adp', 'min');
   const now = rows.at(-1);
-  $('#detention-dek').textContent = `Fiscal ${now.year} through ${fiscalThrough(now.months)}: ${exact(now.adp)} people held on an average day, ${(now.adp / lo.adp).toFixed(1)} times the ${exact(lo.adp)} of fiscal ${lo.year}.`;
+  $('#detention-dek').textContent = `The average of fiscal ${now.year}${now.partial ? ` through ${fiscalThrough(now.months)}` : ''} is ${(now.adp / lo.adp).toFixed(1)} times the average of fiscal ${lo.year}.`;
   columns({
     mount: $('#detention-chart'),
     rows,
@@ -813,7 +824,7 @@ const renderTroops = () => {
     aria: `Active-duty military personnel abroad by duty location, ${t.report}`,
     describe: (r) => tipLines(exact(r.value), `${r.label}, ${t.report}`, `${pct(r.value / t.overseas)} of those overseas`),
   });
-  $('#troops-caption').textContent = `Active-duty military personnel by assigned duty location, the 15 places outside the United States with the most, ${t.asOf}. ${exact(t.overseas)} overseas in all, in ${t.countries.length} places; ${exact(t.home)} in the United States. DMDC lists territories such as Guam and Puerto Rico apart from the United States. The report covers unclassified data and leaves out some personnel on temporary duty or deployed in contingency operations. Source: Defense Manpower Data Center, personnel by duty location.`;
+  $('#troops-caption').textContent = `Active-duty military personnel by assigned duty location on ${longDate(t.asOf)}, for the 15 places outside the United States with the most. In all, ${exact(t.overseas)} were overseas in ${t.countries.length} places and ${exact(t.home)} were in the United States. DMDC lists territories such as Guam and Puerto Rico apart from the United States. The report covers unclassified data and leaves out some personnel on temporary duty or deployed in contingency operations. Source: Defense Manpower Data Center, personnel by duty location.`;
 };
 
 const renderArms = () => {
@@ -822,7 +833,7 @@ const renderArms = () => {
   const usAt = ABROAD.arms.columns.indexOf('United States');
   const top = years.reduce((a, b) => (b[usAt] > a[usAt] ? b : a));
   const span = `${years[0][0]} to ${years.at(-1)[0]}`;
-  $('#arms-dek').textContent = `${span}: ${usd(all)} in arms transfer agreements with all recipients. The largest U.S. year was ${top[0]}, at ${usd(top[usAt] * 1e6)}.`;
+  $('#arms-dek').textContent = `Agreements of all suppliers with all recipients were ${usd(all)} from ${span}. The largest U.S. year was ${top[0]}, at ${usd(top[usAt] * 1e6)}.`;
   const rows = sortRows(armsTotals().map((s) => ({
     key: s.label, label: s.label, value: s.value * 1e6, hi: s.label === 'United States',
   })), 'value', 'desc');
@@ -848,7 +859,7 @@ const SIZE_GROUPS = [
 const renderConcentration = () => {
   const f = snapshot.firms;
   const rows = f.years.map((y) => ({ x: y.year, y: (y.topEmp / y.emp) * 100, d: y }));
-  $('#concentration-dek').textContent = `${f.years[0].year}: ${exact(f.years[0].topFirms)} firms with 10,000 or more employees. ${f.years.at(-1).year}: ${exact(f.years.at(-1).topFirms)}, out of ${exact(f.years.at(-1).firms)} employer firms.`;
+  $('#concentration-dek').textContent = `There were ${exact(f.years[0].topFirms)} such firms in ${f.years[0].year}. All employer firms numbered ${exact(f.years.at(-1).firms)} in ${f.years.at(-1).year}.`;
   lines({
     mount: $('#bigfirm-chart'),
     scale: 'linear',
@@ -875,7 +886,7 @@ const renderUnemployment = () => {
   const rows = [...old, ...cps];
   const top = peak(rows, 'rate');
   const now = snapshot.bls.LNU04000000.latest;
-  $('#unemployment-dek').textContent = `Light bars, ${old[0].year} to ${old.at(-1).year}: Historical Statistics. Dark bars: BLS. The rate in ${month(now)} was ${now.value}%, ${exact(snapshot.bls.LNU03000000.latest.value * 1000)} people, not seasonally adjusted.`;
+  $('#unemployment-dek').textContent = `In ${month(now)}, ${exact(snapshot.bls.LNU03000000.latest.value * 1000)} people were unemployed, not seasonally adjusted. The light bars, ${old[0].year} to ${old.at(-1).year}, are from Historical Statistics, and the dark bars are from BLS.`;
   columns({
     mount: $('#unemployment-chart'),
     rows,
@@ -883,12 +894,12 @@ const renderUnemployment = () => {
     value: (r) => r.rate,
     highlight: (r) => r === top,
     yFormat: (v) => `${v}%`,
-    annotations: [{ key: top.year, text: `${top.year}: ${top.rate}%` }],
+    annotations: [{ key: top.year, text: `${top.year}: ${percent(top.rate)}` }],
     aria: 'Unemployment rate, 1890 to now',
-    describe: (r, prev) => tipLines(`${r.rate}%`, `${r.year}${r.partial ? ', Historical Statistics' : ', BLS'}`, `${exact(r.n * 1000)} unemployed`,
-      prev ? `${r.rate >= prev.rate ? '+' : ''}${(r.rate - prev.rate).toFixed(1)} points on ${prev.year}` : null),
+    describe: (r, prev) => tipLines(percent(r.rate), `${r.year}, ${r.partial ? 'Historical Statistics' : 'BLS'}`, `${exact(r.n * 1000)} unemployed`,
+      prev ? `${prev.year}: ${percent(prev.rate)}` : null),
   });
-  histTable('#unemployment-table', HIST.unemployment, (v, i) => (i === 2 ? `${v}%` : exact(v)));
+  histTable('#unemployment-table', HIST.unemployment, (v, i) => (i === 2 ? percent(v) : exact(v)));
 };
 
 const U = [['LNU03025670', 'U-1'], ['LNU04023621', 'U-2'], ['LNU04000000', 'U-3'], ['LNU03327707', 'U-4'], ['LNU03327708', 'U-5'], ['LNU03327709', 'U-6']];
@@ -896,17 +907,17 @@ const U = [['LNU03025670', 'U-1'], ['LNU04023621', 'U-2'], ['LNU04000000', 'U-3'
 const renderLayers = () => {
   const rows = reserveLayers(snapshot);
   const r = rows.at(-1);
-  $('#layers-dek').textContent = `${r.year}: ${exact(r.unemployed * 1000)} unemployed, ${exact(r.partTime * 1000)} working part time who want full-time work, ${exact((r.marginal + r.discouraged) * 1000)} not looking but wanting a job and available, ${exact(r.discouraged * 1000)} of them discouraged.`;
+  $('#layers-dek').textContent = `That was ${exact(r.unemployed * 1000)} unemployed people, ${exact(r.partTime * 1000)} people in part-time work who wanted full-time work, and ${exact((r.marginal + r.discouraged) * 1000)} people who were not looking for work but wanted a job and were available. Of the last group, ${exact(r.discouraged * 1000)} were discouraged.`;
   stackedArea({
     mount: $('#layers-chart'),
     years: rows.map((x) => x.year),
     series: [
       { key: 'unemployed', label: 'Unemployed', color: CAT[0], values: rows.map((x) => x.unemployed * 1000) },
       { key: 'partTime', label: 'Part time, economic reasons', color: CAT[1], values: rows.map((x) => x.partTime * 1000) },
-      { key: 'marginal', label: 'Marginally attached', color: CAT[2], values: rows.map((x) => x.marginal * 1000) },
+      { key: 'marginal', label: 'Other marginally attached', color: CAT[2], values: rows.map((x) => x.marginal * 1000) },
       { key: 'discouraged', label: 'Discouraged', color: CAT[3], values: rows.map((x) => x.discouraged * 1000) },
     ],
-    aria: 'Unemployed, involuntary part time and marginally attached, thousands',
+    aria: 'People unemployed, part time for economic reasons and marginally attached',
   });
   const from = rows[0].year;
   const us = U.map(([id, label], i) => ({ label, rows: pts(series(snapshot, id)).filter((p) => p.x >= from), alt: i === 5, cls: i === 2 ? 'mid' : null }));
@@ -917,7 +928,7 @@ const renderLayers = () => {
     labelW: 60,
     series: us,
     aria: 'Measures of labor underutilization U-1 to U-6',
-    describe: (yr) => tipLines(String(yr), 'percent', ...us.map((s) => `${s.label} ${s.rows.find((p) => p.x === yr)?.y ?? '—'}%`)),
+    describe: (yr) => tipLines(String(yr), 'percent', ...us.map((s) => [s.label, s.rows.find((p) => p.x === yr)]).filter(([, p]) => p).map(([label, p]) => `${label} ${percent(p.y)}`)),
   });
   const long = series(snapshot, 'LNU03008636');
   const all = series(snapshot, 'LNU03000000');
@@ -927,7 +938,7 @@ const renderLayers = () => {
     mount: $('#duration-chart'), scale: 'linear', yFormat: (v) => `${v}%`, height: 240, labelW: 76,
     series: [{ label: '27 wks+', rows: share, alt: true }],
     aria: 'Share of the unemployed out of work 27 weeks or more',
-    describe: (yr) => tipLines(percent(share.find((p) => p.x === yr).y), `out of work 27 weeks or more, ${yr}`, `${exact(long.get(yr) * 1000)} people`, `Average spell: ${weeks.get(yr)} weeks`),
+    describe: (yr) => tipLines(percent(share.find((p) => p.x === yr).y), `out of work 27 weeks or more, ${yr}`, `${exact(long.get(yr) * 1000)} people`, `Average ${hrs(weeks.get(yr))} weeks`),
   });
   const open = series(snapshot, 'JTU000000000000000JOL');
   const per = [...open].filter(([y]) => all.has(y)).sort((a, b) => a[0] - b[0]).map(([x, v]) => ({ x, y: all.get(x) / v }));
@@ -939,21 +950,21 @@ const renderLayers = () => {
   });
   const race = [['LNU04000006', 'Black'], ['LNU04000009', 'Hispanic'], ['LNU04000003', 'White']];
   const start = Math.max(...race.map(([id]) => firstOf(series(snapshot, id))[0]));
-  const rs = race.map(([id, label], i) => ({ label, rows: pts(series(snapshot, id)).filter((p) => p.x >= start), alt: i === 0, cls: i === 2 ? 'mid' : null }));
+  const rs = race.map(([id, label], i) => ({ label, rows: pts(series(snapshot, id)).filter((p) => p.x >= start && race.every(([other]) => series(snapshot, other).has(p.x))), alt: i === 0, cls: i === 2 ? 'mid' : null }));
   lines({
     mount: $('#race-chart'), scale: 'linear', yFormat: (v) => `${v}%`, labelW: 80,
     series: rs,
     aria: 'Unemployment rate by race and ethnicity',
     describe: (yr) => {
       const v = (k) => rs[k].rows.find((p) => p.x === yr)?.y;
-      return tipLines(String(yr), 'unemployment rate', `Black ${v(0)}%`, `Hispanic or Latino ${v(1)}%`, `White ${v(2)}%`, `Black ÷ White: ${(v(0) / v(2)).toFixed(2)}`);
+      return tipLines(String(yr), 'unemployment rate', `Black ${percent(v(0))}`, `Hispanic or Latino ${percent(v(1))}`, `White ${percent(v(2))}`, `Black ÷ White: ${(v(0) / v(2)).toFixed(2)}`);
     },
   });
 };
 
 const renderClass = () => {
   const rows = classShares(snapshot);
-  $('#class-dek').textContent = `${rows[0].year}: ${pct(rows[0].self)} of the employed were self-employed and ${pct(rows[0].unpaid)} unpaid family workers. ${rows.at(-1).year}: ${pct(rows.at(-1).self)} and ${pct(rows.at(-1).unpaid)}.`;
+  $('#class-dek').textContent = `The self-employed were ${pct(rows[0].self)} of the employed in ${rows[0].year} and ${pct(rows.at(-1).self)} in ${rows.at(-1).year}. Unpaid family workers were ${pct(rows[0].unpaid)} and ${pct(rows.at(-1).unpaid)}.`;
   stackedArea({
     mount: $('#class-chart'),
     years: rows.map((r) => r.year),
@@ -983,23 +994,23 @@ const renderClass = () => {
     mount: $('#sector-chart'), scale: 'linear', yFormat: (v) => compact(v * 1000), height: 220, labelW: 104,
     series: [{ label: 'Agriculture', rows: ag }, { label: 'Manufacturing', rows: mf, alt: true }],
     aria: 'Employment in agriculture and manufacturing, 1800 to 1960',
-    describe: (yr) => tipLines(String(yr), 'employed', `Agriculture ${exact((ag.find((p) => p.x === yr)?.y ?? 0) * 1000)}`, mf.find((p) => p.x === yr) ? `Manufacturing ${exact(mf.find((p) => p.x === yr).y * 1000)}` : 'Manufacturing —'),
+    describe: (yr) => tipLines(String(yr), 'employed', `Agriculture ${exact(ag.find((p) => p.x === yr).y * 1000)}`, mf.find((p) => p.x === yr) ? `Manufacturing ${exact(mf.find((p) => p.x === yr).y * 1000)}` : null),
   });
   histTable('#laborforce-table', HIST.laborForce, (v) => exact(v * 1000));
 };
 
 const NI_LABELS = {
-  comp: 'Compensation', proprietors: 'Proprietors’ income', rent: 'Rent', profits: 'Corporate profits', interest: 'Net interest', taxes: 'Taxes on production',
+  comp: 'Compensation', proprietors: "Proprietors' income", rent: 'Rent', profits: 'Corporate profits', interest: 'Net interest', taxes: 'Taxes on production',
 };
 
 const renderIncome = () => {
   const rows = nationalIncome(snapshot);
   const r = rows.at(-1);
-  $('#income-dek').textContent = `National income in ${r.year}: ${usd(r.total * 1e6)}. Compensation ${usd(r.parts[0].value * 1e6)}; corporate profits ${usd(r.parts[3].value * 1e6)}; rent ${usd(r.parts[2].value * 1e6)}; net interest ${usd(r.parts[4].value * 1e6)}.`;
+  $('#income-dek').textContent = `National income was ${usd(r.total * 1e6)} in ${r.year}. Compensation was ${usd(r.parts[0].value * 1e6)}, corporate profits ${usd(r.parts[3].value * 1e6)}, rent ${usd(r.parts[2].value * 1e6)} and net interest ${usd(r.parts[4].value * 1e6)}.`;
   const list = Object.keys(NI_LABELS).map((key, i) => ({
     label: NI_LABELS[key], rows: rows.map((x) => ({ x: x.year, y: x.parts.find((p) => p.key === key).share * 100 })), color: i ? CAT[i] : null, alt: i === 0,
   }));
-  list.splice(1, 0, { label: 'Production workers’ pay', rows: rows.filter((x) => x.workers !== null).map((x) => ({ x: x.year, y: x.workers * 100 })), cls: 'mid' });
+  list.splice(1, 0, { label: "Production workers' pay", rows: rows.filter((x) => x.workers !== null).map((x) => ({ x: x.year, y: x.workers * 100 })), cls: 'mid' });
   lines({
     mount: $('#ni-chart'),
     scale: 'linear',
@@ -1016,7 +1027,7 @@ const renderIncome = () => {
 const renderHouseholds = () => {
   const rows = snapshot.income;
   const names = ['Lowest fifth', 'Second fifth', 'Middle fifth', 'Fourth fifth', 'Highest fifth'];
-  $('#households-dek').textContent = `${rows[0].year}: the highest fifth received ${rows[0].shares[4]}% and the top 5% received ${rows[0].top5}%. ${rows.at(-1).year}: ${rows.at(-1).shares[4]}% and ${rows.at(-1).top5}%.`;
+  $('#households-dek').textContent = `In ${rows[0].year} the top fifth received ${percent(rows[0].shares[4])}. The top 5% received ${percent(rows[0].top5)} in ${rows[0].year} and ${percent(rows.at(-1).top5)} in ${rows.at(-1).year}.`;
   stackedArea({
     mount: $('#quintile-chart'),
     years: rows.map((r) => r.year),
@@ -1034,17 +1045,17 @@ const renderWealth = () => {
   stackedArea({
     mount: $('#wealth-chart'),
     years: qs.map(year),
-    series: [...DFA_GROUPS].reverse().map((g, i) => ({ key: g.key, label: g.label, color: CAT[i], values: qs.map((q) => q['Net worth'][g.key] * 100) })),
+    series: [...DFA_GROUPS].reverse().map((g, i) => ({ key: g.key, label: g.label, color: ['var(--w4)', 'var(--w3)', 'var(--w2)', 'var(--w1)', CAT[0]][i], values: qs.map((q) => q['Net worth'][g.key] * 100) })),
     format: percent,
     max: 100,
     aria: 'Share of household net worth by wealth group',
   });
   const q = qs.at(-1);
-  $('#wealth-dek').textContent = `${q.date}: the top 0.1% held ${pct(q['Net worth'].TopPt1)} of household net worth, the bottom 50% held ${pct(q['Net worth'].Bottom50)}. The last point is ${q.date}; the others are fourth quarters.`;
+  $('#wealth-dek').textContent = `The top 0.1% held ${pct(q['Net worth'].TopPt1)} of net worth, and the bottom 50% held ${pct(q['Net worth'].Bottom50)}. The last point in the chart is ${quarterName(q.date)}, and the others are fourth quarters.`;
   const parts = (m) => DFA_GROUPS.map((g) => ({ label: g.label, value: q[m][g.key] }));
-  waffle({ mount: $('#equity-waffle'), parts: parts('Corporate equities and mutual fund shares'), format: (v) => pct(v), aria: 'Corporate equities and mutual fund shares by wealth group' });
-  waffle({ mount: $('#business-waffle'), parts: parts('Unincorporated businesses'), format: (v) => pct(v), aria: 'Unincorporated business equity by wealth group' });
-  $('#equity-caption').textContent = `Corporate equities and mutual fund shares held by households, by wealth group, ${q.date}. Each square is 1%.`;
+  waffle({ mount: $('#equity-waffle'), parts: parts('Corporate equities and mutual fund shares'), format: null, aria: 'Corporate equities and mutual fund shares by wealth group' });
+  waffle({ mount: $('#business-waffle'), parts: parts('Unincorporated businesses'), format: null, aria: 'Unincorporated business equity by wealth group' });
+  $('#equity-caption').textContent = `Corporate equities and mutual fund shares held by households, by wealth group, in ${quarterName(q.date)}. Each square is 1%.`;
 };
 
 const FR_LABELS = {
@@ -1054,7 +1065,7 @@ const FR_LABELS = {
 const renderTaxes = () => {
   const rows = federalReceipts(snapshot);
   const r = rows.at(-1);
-  $('#taxes-dek').textContent = `Federal current receipts in ${r.year}: ${usd(r.total * 1e6)}. Personal income taxes ${usd(r.parts[0].value * 1e6)}; social insurance contributions ${usd(r.parts[1].value * 1e6)}; corporate income taxes ${usd(r.parts[2].value * 1e6)}.`;
+  $('#taxes-dek').textContent = `Federal current receipts were ${usd(r.total * 1e6)} in ${r.year}. They included ${usd(r.parts[0].value * 1e6)} in personal income taxes, ${usd(r.parts[1].value * 1e6)} in social insurance contributions and ${usd(r.parts[2].value * 1e6)} in corporate income taxes.`;
   stackedArea({
     mount: $('#receipts-chart'),
     years: rows.map((x) => x.year),
@@ -1073,8 +1084,7 @@ const renderUnions = () => {
     { label: 'Government', rows: pts(series(snapshot, 'LUU0204922700')), color: CAT[1] },
     { label: 'Private sector', rows: pts(series(snapshot, 'LUU0204906600')), color: CAT[2] },
   ];
-  const now = sets[1].rows.at(-1);
-  $('#unions-dek').textContent = `${now.x}: ${now.y}% of wage and salary workers were union members; ${sets[2].rows.at(-1).y}% in government and ${sets[3].rows.at(-1).y}% in the private sector. No series is shown for 1971 to 1982.`;
+  $('#unions-dek').textContent = `In ${sets[2].rows.at(-1).x}, ${percent(sets[2].rows.at(-1).y)} of government workers and ${percent(sets[3].rows.at(-1).y)} of private-sector workers were union members. No series is shown for 1971 to 1982.`;
   lines({
     mount: $('#union-chart'),
     scale: 'linear',
@@ -1084,7 +1094,7 @@ const renderUnions = () => {
     aria: 'Union membership rates',
     describe: (yr) => tipLines(String(yr), 'union members, percent', ...sets.map((s) => {
       const p = s.rows.find((r) => r.x === yr);
-      return p ? `${s.label}: ${p.y}%` : null;
+      return p ? `${s.label} ${percent(p.y)}` : null;
     })),
   });
   columns({
@@ -1099,11 +1109,11 @@ const renderUnions = () => {
 };
 
 const renderRtw = () => {
-  const years = rtwYears(Number(snapshot.generated.slice(0, 4)));
+  const years = rtwYears(NOW);
   const rows = years.map((r) => ({ x: r.year, y: r.n }));
   const laws = ORDER.rightToWork.rows;
   const now = rows.at(-1);
-  $('#rtw-dek').textContent = `${now.y} states in ${now.x}. The most recent laws: ${laws.filter((r) => r[0] >= 2012 && r[2] === null).map((r) => `${r[1]} ${r[0]}`).join(', ')}.`;
+  $('#rtw-dek').textContent = `The most recent laws in force are those of ${joined(laws.filter((r) => r[0] >= 2012 && r[2] === null).map((r) => `${r[1]} (${r[0]})`))}.`;
   const named = (yr) => [
     ...laws.filter((r) => r[0] === yr).map((r) => `Enacted: ${r[1]}`),
     ...laws.filter((r) => r[2] === yr).map((r) => `Ended: ${r[1]}`),
@@ -1140,7 +1150,7 @@ const renderStrikes = () => {
   const idle = series(snapshot, 'WSU001');
   const top = peak(ws, 'n');
   const now = ws.at(-1);
-  $('#strikes-dek').textContent = `${now.year}: ${exact(now.n)} major stoppages began, involving ${exact(workers.get(now.year) * 1000)} workers, with ${exact(idle.get(now.year) * 1000)} days idle. ${top.year}: ${exact(top.n)} began.`;
+  $('#strikes-dek').textContent = `The stoppages that began in ${now.year} involved ${exact(workers.get(now.year) * 1000)} workers and had ${exact(idle.get(now.year) * 1000)} days idle.`;
   columns({
     mount: $('#strikes-chart'),
     rows: ws,
@@ -1185,13 +1195,13 @@ const renderStrikes = () => {
     aria: 'Work stoppages by major issue, 1881 to 1905',
   });
   histTable('#issues-table', HIST.stoppagesByIssue);
-  histTable('#stoppages-table', HIST.stoppages, (v, i) => exact(i === 1 ? v : v * 1000));
+  histTable('#stoppages-table', HIST.stoppages);
 };
 
 const renderInjury = () => {
   const rows = COAL.map(([x, miners, deaths]) => ({ x, y: perThousand(deaths, miners), miners, deaths }));
   const top = peak(rows, 'y');
-  $('#injury-dek').textContent = `${COAL[0][0]}: ${exact(COAL[0][2])} deaths among ${exact(COAL[0][1])} coal miners. ${COAL.at(-1)[0]}: ${exact(COAL.at(-1)[2])} among ${exact(COAL.at(-1)[1])}. Highest rate: ${top.y.toFixed(2)} per 1,000 in ${top.x}.`;
+  $('#injury-dek').textContent = `In ${COAL[0][0]} there were ${exact(COAL[0][2])} deaths among ${exact(COAL[0][1])} coal miners, and in ${COAL.at(-1)[0]} there were ${exact(COAL.at(-1)[2])} among ${exact(COAL.at(-1)[1])}. The rate was highest in ${top.x}, at ${top.y.toFixed(2)} deaths per 1,000 miners.`;
   lines({
     mount: $('#coal-chart'),
     scale: 'linear',
@@ -1224,7 +1234,7 @@ const renderInjury = () => {
     height: 200,
     yFormat: (v) => String(v),
     aria: 'Nonfatal injury and illness rate',
-    describe: (r) => tipLines(String(r.v), `cases per 100 full-time workers, ${r.year}`),
+    describe: (r) => tipLines(hrs(r.v), `cases per 100 full-time workers, ${r.year}`),
   });
 };
 
@@ -1232,7 +1242,7 @@ const renderLobbying = () => {
   const l = snapshot.lobbying;
   const rows = sortRows(l.orgs, 'dollars', 'desc').map((o) => ({ key: String(o.id), label: o.name, value: o.dollars, hi: o.side === 'labor', o }));
   const total = (side, k) => l.orgs.filter((o) => o.side === side).reduce((n, o) => n + o[k], 0);
-  $('#lobbying-dek').textContent = `${LOBBY.filter((o) => o.side === 'business').length} business associations and ${LOBBY.filter((o) => o.side === 'labor').length} unions. ${l.prior}: business ${usd(total('business', 'prior'))}, unions ${usd(total('labor', 'prior'))}. ${l.year}: ${usd(total('business', 'dollars'))} and ${usd(total('labor', 'dollars'))}.`;
+  $('#lobbying-dek').textContent = `The chart has ${LOBBY.filter((o) => o.side === 'business').length} business associations and ${LOBBY.filter((o) => o.side === 'labor').length} unions. In ${l.prior} the associations reported ${usd(total('business', 'prior'))} and the unions ${usd(total('labor', 'prior'))}.`;
   dotplot({
     mount: $('#lobby-chart'),
     rows,
@@ -1243,7 +1253,7 @@ const renderLobbying = () => {
     aria: 'Reported lobbying by organization',
     describe: (r) => tipLines(`$${exact(r.value)}`, `${r.label}, ${l.year}`, `${l.prior}: $${exact(r.o.prior)}`, r.o.side === 'labor' ? 'Union' : 'Business association'),
   });
-  $('#lobby-caption').textContent = `Lobbying each organization reported for itself under the Lobbying Disclosure Act, ${l.year}, log scale, keeping the latest amendment of each quarterly report. Unions in red. Source: lda.gov API.`;
+  $('#lobby-caption').textContent = `Lobbying each organization reported for itself under the Lobbying Disclosure Act, ${l.year}, log scale. Each quarterly report counts in its latest amendment. Unions are in red. Source: lda.gov API.`;
 };
 
 let tl;
@@ -1251,17 +1261,18 @@ let tl;
 const showDetail = (type, i) => {
   if (type === 'event') {
     const e = TIMELINE[i];
-    fill('#timeline-detail', h('time', {}, e.date), e.text, ' ', cite(e.src));
+    fill('#timeline-detail', h('time', {}, longDate(e.date)), e.text, ' ', cite(e.src));
   } else if (type === 'person') {
     const p = PEOPLE[i];
-    fill('#timeline-detail', h('time', {}, `${p.from}–${p.to ?? 'now'}`), `${p.name}, ${p.role}. ${p.note}.`, ' ', cite(p.src));
+    fill('#timeline-detail', h('time', {}, `${p.from}–${p.to ?? 'now'}`), `${p.name}. ${p.note}.`, ' ', cite(p.src));
   } else {
     const a = AGENCIES[i];
-    fill('#timeline-detail', h('time', {}, String(a.since)), `${a.name} (${a.org}): ${a.facts.join('; ')}.`, ' ', cite(a.src));
+    fill('#timeline-detail', h('time', {}, String(a.since)), `${a.name} (${a.org}). ${a.facts.join('. ')}.`, ' ', cite(a.src));
   }
 };
 
-const ERAS = [[1795, 1865], [1865, 1935], [1935, 1980], [1980, 2027]];
+const LIMITS = [1795, NOW + 1];
+const ERAS = [[1795, 1865], [1865, 1935], [1935, 1980], [1980, NOW + 1]];
 
 const renderTimeline = () => {
   tl = timeline({
@@ -1269,24 +1280,25 @@ const renderTimeline = () => {
     events: TIMELINE,
     people: PEOPLE,
     projects: AGENCIES,
-    limits: [1795, 2027],
+    limits: LIMITS,
     onSelect: showDetail,
     onRange: (d) => { $('#timeline-range').textContent = `${Math.round(d[0])}–${Math.round(d[1])}`; },
   });
-  fill('#timeline-eras', ...ERAS.map(([from, to]) => h('button', { type: 'button', 'data-from': from, onclick: () => tl.set([from, to]) }, `${from}–${String(to).slice(2)}`)));
-  fill('#timeline-detail', h('time', {}, 'Tip'), 'Tap a circle, bar or diamond. Circles are events, bars are terms of office, diamonds are agencies.');
+  fill('#timeline-eras', ...ERAS.map(([from, to]) => h('button', { type: 'button', 'data-from': from, onclick: () => tl.set([from, to]) }, to > NOW ? `${from} on` : `${from}–${to}`)));
   const counts = Object.fromEntries(TAGS.map((t) => [t, TIMELINE.filter((e) => e.tag === t).length]));
-  fill('#timeline-tags', ...TAGS.map((t) => h('button', { type: 'button', 'data-tag': t, 'aria-pressed': 'false' }, t, h('b', {}, counts[t]))));
-  fill('#timeline-list', ...TIMELINE.map((e, i) => h('li', { 'data-i': i },
-    h('time', { datetime: e.date }, e.date),
-    h('span', {}, h('span', { class: 'org' }, e.org), e.text, ' ', cite(e.src)))));
+  fill('#timeline-tags', ...TAGS.map((t) => h('button', { type: 'button', 'data-tag': t, 'aria-pressed': 'false' }, `${t} (${counts[t]})`)));
+  fill('#timeline-list', ...TIMELINE.map((e, i) => h('li', { class: 'row', 'data-i': i },
+    h('time', { datetime: e.date }, longDate(e.date)),
+    h('span', { class: 'org' }, e.org),
+    h('span', {}, h('button', { type: 'button', class: 'rowlink' }, e.text)),
+    cite(e.src))));
   $('#timeline-list').addEventListener('click', (event) => {
     const li = event.target.closest('li');
     if (!li || event.target.closest('a')) return;
     const i = Number(li.dataset.i);
     tl.focus(yearOf(TIMELINE[i].date), 'event', i);
     showDetail('event', i);
-    $('#timeline-svg').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('#timeline-svg').scrollIntoView({ block: 'center' });
   });
 };
 
@@ -1304,12 +1316,12 @@ const knownAs = (hit) => {
 const decode = () => {
   const value = $('#decoder-input').value;
   if (!value.trim()) {
-    fill('#decoder-out', h('p', { class: 'none' }, 'Type an identifier, or try one of the examples below.'));
+    fill('#decoder-out', null);
     return;
   }
   const hit = identify(value);
   if (!hit) {
-    fill('#decoder-out', h('p', { class: 'none' }, `No match for “${value.trim()}”.`));
+    fill('#decoder-out', h('p', { class: 'none' }, `No match for "${value.trim()}".`));
     return;
   }
   const known = knownAs(hit);
@@ -1326,7 +1338,7 @@ const decode = () => {
 const decodeAndJump = (id) => {
   $('#decoder-input').value = id;
   decode();
-  $('#decoder').scrollIntoView({ behavior: 'smooth' });
+  $('#decoder').scrollIntoView();
 };
 
 const renderDecoder = () => {
@@ -1338,13 +1350,9 @@ const renderDecoder = () => {
     decode();
   });
   $('#decoder-input').addEventListener('input', decode);
+  $('#decoder-input').addEventListener('focus', (event) => event.target.select());
   decode();
 };
-
-const table = (sel, caption, head, rows) => fill(sel,
-  h('caption', {}, caption),
-  h('thead', {}, h('tr', {}, head.map((t) => h('th', { scope: 'col' }, t)))),
-  h('tbody', {}, rows));
 
 const live = (id, fmt = (v) => exact(v)) => {
   const m = series(snapshot, id);
@@ -1364,10 +1372,10 @@ const seriesRows = () => {
   return sortRows([
     fixed('Erie Canal daily wages', HIST.erie.rows[0][0], 'Historical Statistics D 718', `${cents(HIST.erie.rows.at(-1)[1])} (${HIST.erie.rows.at(-1)[0]})`, 'hsus'),
     fixed('Labor force, free and enslaved', HIST.laborForce.rows[0][0], 'Historical Statistics D 167', `${exact(HIST.laborForce.rows.at(-1)[1] * 1000)} (${HIST.laborForce.rows.at(-1)[0]})`, 'hsus'),
-    fixed('Work stoppages by issue', HIST.stoppagesByIssue.rows[0][0], 'Historical Statistics D 977', `${exact(HIST.stoppages.rows.at(-1)[1])} (${HIST.stoppages.rows.at(-1)[0]})`, 'hsus'),
-    fixed('Weekly hours in manufacturing', HIST.hoursRees.rows[0][0], 'Historical Statistics D 765', `${HIST.hoursBls.rows.at(-1)[1]} (${HIST.hoursBls.rows.at(-1)[0]})`, 'hsus'),
+    fixed('Work stoppages', HIST.stoppagesByIssue.rows[0][0], 'Historical Statistics D 970, D 977', `${exact(HIST.stoppages.rows.at(-1)[1])} (${HIST.stoppages.rows.at(-1)[0]})`, 'hsus'),
+    fixed('Weekly hours in manufacturing', HIST.hoursRees.rows[0][0], 'Historical Statistics D 765, D 803', `${HIST.hoursBls.rows.at(-1)[1]} (${HIST.hoursBls.rows.at(-1)[0]})`, 'hsus'),
     fixed('Unemployment', HIST.unemployment.rows[0][0], 'Historical Statistics D 86', `${HIST.unemployment.rows.at(-1)[2]}% (${HIST.unemployment.rows.at(-1)[0]})`, 'hsus'),
-    fixed('Union membership', HIST.unions.rows[0][0], 'Historical Statistics D 940', `${exact(HIST.unions.rows.at(-1)[1] * 1000)} (${HIST.unions.rows.at(-1)[0]})`, 'hsus'),
+    fixed('Union membership', HIST.unions.rows[0][0], 'Historical Statistics D 940, D 946', `${exact(HIST.unions.rows.at(-1)[1] * 1000)} (${HIST.unions.rows.at(-1)[0]})`, 'hsus'),
     fixed('Coal mining deaths', COAL[0][0], 'MSHA', `${exact(coal[2])} (${coal[0]})`, 'msha'),
     fixed('Census counts by race', POP.census.rows[0][0], 'Census working paper 56', `${exact(POP.census.rows.at(-1)[1])} (${POP.census.rows.at(-1)[0]})`, 'censusRace'),
     fixed('Foreign-born population', POP.nativity.rows[0][0], 'Census working paper 29', `${exact(POP.nativity.rows.at(-1)[2])} (${POP.nativity.rows.at(-1)[0]})`, 'censusNativity'),
@@ -1375,10 +1383,10 @@ const seriesRows = () => {
     fixed('Removals', ORDER.removals.rows[0][0], 'DHS Table 39', `${exact(ORDER.removals.rows.at(-1)[1])} (${ORDER.removals.rows.at(-1)[0]})`, 'dhsRemovals'),
     fixed('Uses of armed forces abroad', 1798, 'CRS R42738', `${exact(ORDER.deployments.rows.reduce((n, r) => n + r[1], 0))} entries (2023)`, 'crsDeployments'),
     fixed('Sentenced prisoners', ORDER.prisonsEarly.rows[0][0], 'BJS', `${exact(snapshot.prisons.years.at(-1)[1])} (${snapshot.prisons.years.at(-1)[0]})`, 'bjsCsat'),
-    fixed('Poverty by race', snapshot.poverty['All Races'][0][0], 'Census poverty table 2', `${snapshot.poverty['All Races'].at(-1)[1]}% (${snapshot.poverty['All Races'].at(-1)[0]})`, 'censusPoverty'),
-    fixed('Homeownership by race', snapshot.homes.years[0][0], 'Census HVS Table 16', `${Number(snapshot.homes.years.at(-1)[1].toFixed(1))}% (${snapshot.homes.years.at(-1)[0]})`, 'censusHomes'),
-    fixed('World GDP shares', snapshot.world['NY.GDP.MKTP.CD'].USA[0][0], 'World Bank', `${exact(snapshot.world['NY.GDP.MKTP.CD'].WLD.at(-1)[1] / 1e9)} billion dollars (${snapshot.world['NY.GDP.MKTP.CD'].WLD.at(-1)[0]})`, 'worldBank'),
-    fixed('Right-to-work laws', ORDER.rightToWork.rows[0][0], 'CRS R42575', `${ORDER.rightToWork.rows.filter((r) => r[2] === null).length} states (${Number(snapshot.generated.slice(0, 4))})`, 'crsRtw'),
+    fixed('Poverty by race', snapshot.poverty['All Races'][0][0], 'Census poverty table 2', `${percent(snapshot.poverty['All Races'].at(-1)[1])} (${snapshot.poverty['All Races'].at(-1)[0]})`, 'censusPoverty'),
+    fixed('Homeownership by race', snapshot.homes.years[0][0], 'Census HVS Table 16', `${percent(snapshot.homes.years.at(-1)[1])} (${snapshot.homes.years.at(-1)[0]})`, 'censusHomes'),
+    fixed('World GDP shares', snapshot.world['NY.GDP.MKTP.CD'].USA[0][0], 'World Bank', `${usd(snapshot.world['NY.GDP.MKTP.CD'].WLD.at(-1)[1])} (${snapshot.world['NY.GDP.MKTP.CD'].WLD.at(-1)[0]})`, 'worldBank'),
+    fixed('Right-to-work laws', ORDER.rightToWork.rows[0][0], 'CRS R42575', `${ORDER.rightToWork.rows.filter((r) => r[2] === null).length} states (${NOW})`, 'crsRtw'),
     fixed('Local police officers', ORDER.police.rows[0][0], 'Census public employment', `${exact(ORDER.police.rows.at(-1)[1])} (${ORDER.police.rows.at(-1)[0]})`, 'censusApes'),
     fixed('ICE detention, average daily population', ORDER.detention.rows[0][0], 'ICE', `${exact(ORDER.detention.rows.at(-1)[1])} (fiscal ${ORDER.detention.rows.at(-1)[0]})`, 'iceDetention'),
     fixed('Arms transfer agreements by supplier', ABROAD.arms.rows[0][0], 'CRS R44716', `${usd(ABROAD.arms.rows.at(-1).at(-1) * 1e6)} (${ABROAD.arms.rows.at(-1)[0]})`, 'crsArms'),
@@ -1394,32 +1402,31 @@ const seriesRows = () => {
     { ...live('LM105020015', (v) => usd(v * 1e6)), name: 'Inventories, nonfinancial corporations', source: 'Federal Reserve Z.1', src: 'z1', id: null },
     { name: 'Fixed assets, nonfinancial corporations', ...live('k1pnofi2es00', (v) => usd(v * 1e6)), source: 'BEA', id: 'k1pnofi2es00', src: null },
     be('Compensation, nonfinancial corporations', 'A460RC', (v) => usd(v * 1e6)),
-    bl('Weekly hours, manufacturing', 'CEU3000000007', (v) => String(v)),
+    bl('Weekly hours, manufacturing', 'CEU3000000007', hrs),
     bl('Output per hour', 'PRS85006093', (v) => v.toFixed(1)),
     bl('Major work stoppages', 'WSU100'),
-    bl('Unemployment rate', 'LNU04000000', (v) => `${v}%`),
+    bl('Unemployment rate', 'LNU04000000', percent),
     bl('Hourly earnings, production workers', 'CEU0500000008', cents),
-    fixed('Household income shares', inc[0].year, 'Census H-2', `${inc.at(-1).shares[4]}% to the top fifth (${inc.at(-1).year})`, 'incomeH2'),
+    fixed('Household income shares', inc[0].year, 'Census H-2', `${percent(inc.at(-1).shares[4])} to the top fifth (${inc.at(-1).year})`, 'incomeH2'),
     fixed('Firms by size', f[0].year, 'Census BDS', `${exact(f.at(-1).firms)} firms (${f.at(-1).year})`, 'bds'),
-    bl('Median weekly earnings', 'LEU0252881500', cents),
+    bl('Median weekly earnings', 'LEU0252881500', dollars),
     bl('Average prices', 'APU0000708111', cents),
-    bl('Union membership rate', 'LUU0204899600', (v) => `${v}%`),
-    fixed('Wealth by percentile', Number(wq[0].date.slice(0, 4)), 'Federal Reserve DFA', `${pct(wq.at(-1)['Net worth'].Bottom50)} to the bottom half (${wq.at(-1).date})`, 'dfa'),
-    bl('U-6', 'LNU03327709', (v) => `${v}%`),
+    bl('Union membership rate', 'LUU0204899600', percent),
+    fixed('Wealth by percentile', Number(wq[0].date.slice(0, 4)), 'Federal Reserve DFA', `${pct(wq.at(-1)['Net worth'].Bottom50)} to the bottom half (${wq.at(-1).date.replace(':', ' ')})`, 'dfa'),
+    bl('U-6', 'LNU03327709', percent),
     fixed('Value added by industry', snapshot.industries.years[0], 'BEA GDP by Industry', `${snapshot.industries.rows.filter((r) => r.depth === 1).length} sectors (${snapshot.industries.years.at(-1)})`, 'beaIndustry'),
     bl('Job openings', 'JTU000000000000000JOL', (v) => exact(v * 1000)),
-    bl('Fatal work injuries', 'FWU00X00000080N00'),
-    bl('Nonfatal injury rate', 'ISU00000000031100', (v) => String(v)),
+    bl('Fatal work injuries, coding to 2022', 'FWU00X00000080N00'),
+    bl('Fatal work injuries, coding from 2023', 'FAU00X00000080N00'),
+    bl('Nonfatal injury rate', 'ISU00000000031100', hrs),
     fixed('Lobbying by named organizations', snapshot.lobbying.prior, 'lda.gov', `${snapshot.lobbying.orgs.length} organizations (${snapshot.lobbying.year})`, 'lda'),
   ], 'from', 'asc');
 };
 
 const renderSeries = () => {
-  const rows = seriesRows();
-  $('#series-title').textContent = `${rows.length} series on this page, by first year`;
-  table('#series-table', 'Series, first year in the data shown here, and latest value', ['Series', 'From', 'Source', 'Latest', 'Try'],
-    rows.map((r) => h('tr', { 'data-search': `${r.name} ${r.source} ${r.from} ${r.id ?? ''}` },
-      h('td', {}, r.id ? ext(identify(r.id).url, r.name) : ext(SOURCES[r.src], r.name)),
+  table('#series-table', 'Series by first year, with the latest value', ['Series', 'From', 'Source', 'Latest', 'ID'],
+    seriesRows().map((r) => h('tr', { class: 'row', 'data-search': `${r.name} ${r.source} ${r.from} ${r.id ?? ''}` },
+      h('td', {}, r.id ? rowLink(identify(r.id).url, r.name) : rowLink(SOURCES[r.src], r.name)),
       h('td', { class: 'n' }, r.from),
       h('td', {}, r.source),
       h('td', { class: 'n' }, r.latest),
@@ -1427,26 +1434,15 @@ const renderSeries = () => {
 };
 
 const renderRecords = () => fill('#records',
-  ...records(snapshot).map((r) => h('li', { 'data-search': r.text }, h('span', {}, r.text, ' ', ext(r.href, 'source', { class: 'src' })))));
-
-const shuffle = () => {
-  const items = $$('#records li').filter((li) => !li.hidden);
-  if (!items.length) return;
-  const current = items.findIndex((li) => li.classList.contains('lit'));
-  let next = Math.floor(Math.random() * items.length);
-  if (items.length > 1 && next === current) next = (next + 1) % items.length;
-  items.forEach((li) => li.classList.remove('lit'));
-  items[next].classList.add('lit');
-  items[next].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-};
+  ...records(snapshot).map((r) => h('li', { class: 'row', 'data-search': r.text }, h('span', {}, r.text), ext(r.href, 'Source', { class: 'src rowlink' }))));
 
 const renderReference = () => {
   table('#terms-table', 'Classical terms as computed on this page', ['Term', 'Measure', 'Source'],
     TERMS.map((t) => h('tr', { 'data-search': `${t.term} ${t.measure} ${t.table}` },
-      h('td', {}, h('b', {}, t.term)), h('td', {}, t.measure), h('td', {}, t.table))));
-  table('#cadence-table', 'How often things change', ['Release', 'Schedule', ''],
-    CADENCES.map((c) => h('tr', { 'data-search': `${c.resource} ${c.cadence}` },
-      h('td', {}, h('b', {}, c.resource)), h('td', {}, c.cadence), h('td', {}, cite(c.src)))));
+      h('td', {}, h('b', {}, t.term)), h('td', { class: 'long' }, t.measure), h('td', { class: 'long' }, t.table))));
+  table('#cadence-table', 'Release schedules', ['Release', 'Schedule', ''],
+    CADENCES.map((c) => h('tr', { class: 'row', 'data-search': `${c.resource} ${c.cadence}` },
+      h('td', {}, h('b', {}, c.resource)), h('td', {}, c.cadence), h('td', {}, citeRow(c.src)))));
   const example = (code) => BLS_SERIES.find((x) => x.id.startsWith(code))?.id;
   table('#survey-table', 'BLS series ID prefixes', ['Prefix', 'Survey', 'Example on this page'],
     Object.entries(BLS_SURVEYS).map(([code, name]) => h('tr', { 'data-search': `${code} ${name}` },
@@ -1470,20 +1466,19 @@ const REPO = 'https://github.com/collide2954/labor-polecon';
 
 const renderSources = () => {
   const host = (url) => new URL(url).hostname.replace(/^www\./, '');
-  const item = (title, url) => h('li', { 'data-search': `${title} ${url}` }, ext(url, title), ' ', h('small', {}, host(url)));
+  const item = (title, url) => h('li', { class: 'row', 'data-search': `${title} ${url}` }, rowLink(url, title), ' ', h('small', {}, host(url)));
   const group = (title, items) => h('div', { class: 'srcgroup' }, h('h3', {}, title), h('ul', {}, items));
   const titled = (g) => Object.entries(SOURCES).filter(([key]) => SOURCE_TITLES[key]?.[0] === g).map(([key, url]) => item(SOURCE_TITLES[key][1], url));
   fill('#source-list',
     group('Data files and APIs', DATA_SOURCES.map(([name, url]) => item(name, url))),
     ...SOURCE_GROUPS.map((g) => [g, titled(g)]).filter(([, items]) => items.length).map(([g, items]) => group(g, items)));
-  const day = new Date(snapshot.generated).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   fill('#data-use',
-    'Every number on this page, as of ', day, ', is in ', h('a', { href: 'snapshot.json', download: '' }, 'snapshot.json'),
-    '. The code and the weekly rebuild are on ', ext(REPO, 'GitHub'),
-    `. Cite as: Labor & Capital in Numbers, snapshot of ${day}. ${SITE}`);
+    'The data of this page is in ', h('a', { href: 'snapshot.json', download: '' }, 'snapshot.json'),
+    ', and the code is on ', ext(REPO, 'GitHub'),
+    `. Cite as: Labor and capital in numbers, snapshot of ${longDate(snapshot.generated.slice(0, 10))}. ${SITE}`);
   fill('#foot',
-    h('p', {}, `Built from public BLS, BEA, Census, Federal Reserve, MSHA and lobbying disclosure data. Snapshot ${snapshot.generated.slice(0, 16).replace('T', ' ')} UTC. Not an official government site.`),
-    h('p', { class: 'made' }, 'Made by a person, with help from AI tools. Every line, chart and figure was reviewed before publishing; the numbers now refresh on their own each Sunday.'));
+    h('p', {}, 'Not an official government site.'),
+    h('p', { class: 'made' }, 'Made by a person, with help from AI tools. Every line, chart and figure was reviewed before publishing. The numbers update on their own every Sunday.'));
 };
 
 const SEARCHABLE = [
@@ -1491,45 +1486,45 @@ const SEARCHABLE = [
   '#groups-multiples .panel', 'details.hist tbody tr',
 ];
 
+const applyTables = (filtered) => {
+  for (const node of $$('table.data')) node.hidden = filtered && $$('tbody tr', node).every((row) => row.hidden);
+  for (const node of $$('details.hist')) {
+    const found = filtered && $$('table.data', node).some((t) => !t.hidden);
+    if (found && !node.open) {
+      node.open = true;
+      node.dataset.found = '';
+    } else if (!found && 'found' in node.dataset) {
+      node.open = false;
+      delete node.dataset.found;
+    }
+  }
+};
+
+const applySections = () => {
+  const filtered = state.query.trim() !== '';
+  applyTables(filtered);
+  const hit = (sec) => [...SEARCHABLE, '#timeline-list li'].some((sel) => $$(sel, sec).some((n) => !n.hidden));
+  $$('main > section').forEach((sec) => { sec.hidden = filtered ? !hit(sec) : !inLens(sec.dataset.lens, state.lens); });
+  for (const ch of $$('main > .chapter')) {
+    const members = [];
+    for (let n = ch.nextElementSibling; n && !n.classList.contains('chapter'); n = n.nextElementSibling) members.push(n);
+    ch.hidden = members.every((n) => n.hidden);
+  }
+  $$('#jump a').forEach((a) => { a.hidden = $(`#${a.dataset.for}`).hidden; });
+  $('#none').hidden = !filtered || $$('main > section').some((sec) => !sec.hidden);
+};
+
 const applySearch = () => {
   for (const sel of SEARCHABLE) {
     for (const node of $$(sel)) node.hidden = !matches(node.dataset.search ?? node.textContent, state.query);
   }
   applyTimeline();
-};
-
-let searchTimer;
-const onSearch = (event) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    state.query = event.target.value;
-    applySearch();
-  }, 120);
-};
-
-const THEME_KEY = 'labor-polecon-theme';
-const darkQuery = matchMedia('(prefers-color-scheme: dark)');
-const theme = () => document.documentElement.dataset.theme || (darkQuery.matches ? 'dark' : 'light');
-
-const store = {
-  get: (key) => {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  },
-  set: (key, value) => {
-    try {
-      localStorage.setItem(key, value);
-    } catch {
-      return false;
-    }
-    return true;
-  },
+  applySections();
 };
 
 const drawCharts = () => {
+  tip.hide();
+  state.partial = $$('main > section').some((sec) => sec.hidden);
   renderHours();
   renderDivision();
   renderSurplus();
@@ -1572,43 +1567,24 @@ const drawCharts = () => {
   renderDeployments();
   renderTroops();
   renderArms();
-  tl?.redraw();
+  tl.redraw();
   applySearch();
 };
 
-const paintTheme = () => {
-  $('#theme').textContent = theme() === 'dark' ? 'Light' : 'Dark';
-  $('#theme').setAttribute('aria-pressed', String(theme() === 'dark'));
-};
-
-const initTheme = () => {
-  const saved = store.get(THEME_KEY);
-  if (saved) document.documentElement.dataset.theme = saved;
-  paintTheme();
-  darkQuery.addEventListener('change', () => {
-    paintTheme();
-    drawCharts();
-  });
-  $('#theme').addEventListener('click', () => {
-    const next = theme() === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    store.set(THEME_KEY, next);
-    paintTheme();
-    drawCharts();
-  });
+let searchTimer;
+const onSearch = (event) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    state.query = event.target.value;
+    applySearch();
+    if (state.partial) drawCharts();
+  }, 120);
 };
 
 const applyLens = (lens, push) => {
   state.lens = lens;
   $$('#lenses button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lens === lens)));
-  $$('main > section').forEach((sec) => { sec.hidden = !inLens(sec.dataset.lens, lens); });
-  for (const ch of $$('main > .chapter')) {
-    const members = [];
-    for (let n = ch.nextElementSibling; n && !n.classList.contains('chapter'); n = n.nextElementSibling) members.push(n);
-    ch.hidden = members.every((n) => n.hidden);
-  }
-  $$('#jump a').forEach((a) => { a.hidden = $(`#${a.dataset.for}`).hidden; });
-  $('#lens-hint').textContent = LENSES.find((l) => l.id === lens).hint;
+  applySections();
   if (push) {
     history.replaceState(null, '', `${location.pathname}${lensSearch(location.search, lens)}${location.hash}`);
     drawCharts();
@@ -1616,7 +1592,7 @@ const applyLens = (lens, push) => {
 };
 
 const renderLenses = () => {
-  fill('#lenses', ...LENSES.map((l) => h('button', { type: 'button', 'data-lens': l.id, 'aria-pressed': 'false', title: l.hint }, l.label)));
+  fill('#lenses', ...LENSES.map((l) => h('button', { type: 'button', 'data-lens': l.id, 'aria-pressed': 'false' }, l.label)));
   fill('#jump', ...$$('main > .chapter, main > section[data-nav]').map((n) => (n.classList.contains('chapter')
     ? h('a', { href: `#${n.id}`, 'data-for': n.id, class: 'jump-ch' }, $('.chapter-title', n).textContent)
     : h('a', { href: `#${n.id}`, 'data-for': n.id }, n.dataset.nav))));
@@ -1638,7 +1614,6 @@ const onResize = () => {
 };
 
 const init = () => {
-  initTheme();
   renderLenses();
   renderHead();
   renderLede();
@@ -1648,11 +1623,13 @@ const init = () => {
   renderRecords();
   renderDecoder();
   renderSources();
+  $('main').removeAttribute('aria-busy');
   drawCharts();
   applyLens(readLens(location.search), false);
-  observeFigures();
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   lastWidth = window.innerWidth;
   window.addEventListener('resize', onResize);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawCharts);
   $('#q').addEventListener('input', onSearch);
   $('#timeline-tags').addEventListener('click', (event) => {
     const btn = event.target.closest('button[data-tag]');
@@ -1666,7 +1643,6 @@ const init = () => {
   $('#zoom-in').addEventListener('click', () => tl.zoom(0.6));
   $('#zoom-out').addEventListener('click', () => tl.zoom(1.6));
   $('#zoom-reset').addEventListener('click', () => tl.reset());
-  $('#shuffle').addEventListener('click', shuffle);
 };
 
 init();

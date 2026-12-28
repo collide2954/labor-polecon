@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  waffle, scaleLinear, scaleLog, logTicks, stack, zoomDomain, panDomain, easeOut, spread,
+  waffle, scaleLinear, scaleLog, logTicks, stack, zoomDomain, panDomain, easeOut, spread, nearestIndex,
 } from '../../src/lib.js';
 
 const close = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
@@ -71,4 +71,17 @@ test('spread preserves input order and leaves separated labels alone', () => {
   const sorted = [...out].sort((a, b) => a - b);
   for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i] - sorted[i - 1] >= 12 - 1e-9);
   assert.ok(out[0] < out[1] && out[1] < out[2]);
+});
+
+test('waffle has no cells when the parts add up to nothing', () => {
+  assert.deepEqual(waffle([{ key: 'a', value: 0 }, { key: 'b', value: 0 }]), []);
+  assert.deepEqual(waffle([]), []);
+});
+
+test('nearestIndex finds the closest year in a list with gaps', () => {
+  const years = [1850, 1860, 1990, 2007, 2008];
+  assert.equal(nearestIndex(years, 1858), 1);
+  assert.equal(nearestIndex(years, 1700), 0);
+  assert.equal(nearestIndex(years, 2100), 4);
+  assert.equal(nearestIndex(years, 1999), 3);
 });

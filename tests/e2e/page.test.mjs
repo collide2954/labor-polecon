@@ -8,6 +8,7 @@ import {
 } from '../../src/facts.js';
 import { exact, identify } from '../../src/lib.js';
 import { findings, records } from '../../src/findings.js';
+import { series } from '../../src/calc.js';
 import { LOBBY, PRICES } from '../../src/queries.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -20,7 +21,7 @@ const open = async ({ width = 1280, height = 900, search = '', motion = 'reduce'
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && !/net::ERR_FAILED|fonts\.g/.test(m.text()) && errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && !/net::ERR_FAILED/.test(m.text()) && errors.push(m.text()));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
   await page.goto(`${base}${search}`);
   await page.waitForSelector('#rate-chart svg', { state: 'attached' });
@@ -54,7 +55,7 @@ const CHAPTERS = {
   distribution: ['income', 'households', 'wealth', 'taxes'],
   conflict: ['unions', 'rtw', 'strikes', 'injury', 'lobbying'],
   order: ['force', 'police', 'prisons', 'removals', 'detention', 'deployments', 'arms'],
-  reference: ['history', 'series', 'records-section', 'decoder', 'reference', 'sources'],
+  reference: ['history', 'series', 'records-section', 'decoder', 'reference', 'readme', 'sources'],
 };
 
 before(async () => {
@@ -64,20 +65,20 @@ before(async () => {
 });
 
 after(async () => {
-  await browser.close();
-  server.close();
+  await browser?.close();
+  server?.close();
 });
 
 test('loads without errors, leads with wage earners and states every finding', async () => {
   const { page, errors } = await open();
-  assert.equal(await page.title(), 'Labor & Capital in Numbers');
-  const year = Math.max(...snapshot.bls.LNU02032187.annual.map(([y]) => y));
-  const value = (id) => snapshot.bls[id].annual.find(([y]) => y === year)[1];
-  assert.equal((await page.textContent('[data-hero="workers"]')).trim(), exact((value('LNU02032187') + value('LNU02032184')) * 1000));
+  assert.equal(await page.title(), 'Labor and capital in numbers');
+  const year = Math.max(...series(snapshot, 'LNU02032187').keys());
+  const value = (id) => series(snapshot, id).get(year);
+  assert.equal((await page.textContent('[data-stat="workers"]')).trim(), `${exact((value('LNU02032187') + value('LNU02032184')) * 1000)} in ${year}`);
   const f = findings(snapshot);
   for (const node of await page.$$('[data-finding]')) {
     const key = await node.getAttribute('data-finding');
-    assert.equal((await node.textContent()).trim(), f[key], key);
+    assert.equal((await node.textContent()).trim(), `${f[key]}.`, key);
   }
   assert.equal(await page.locator('[data-finding]').count(), Object.keys(f).length);
   assert.deepEqual(errors, []);
@@ -143,7 +144,7 @@ test('stacked charts draw every layer and a legend', async () => {
 test('percentage stacks stop at 100 on the axis', async () => {
   const { page } = await open();
   for (const sel of ['#parts-chart', '#class-chart', '#quintile-chart', '#wealth-chart', '#receipts-chart']) {
-    const top = await page.$$eval(`${sel} svg text`, (ts) => Math.max(...ts.map((t) => Number(t.textContent)).filter((v) => Number.isFinite(v) && v < 1000)));
+    const top = await page.$$eval(`${sel} svg text`, (ts) => Math.max(...ts.map((t) => t.textContent).filter((t) => t.endsWith('%')).map(parseFloat)));
     assert.equal(top, 100, sel);
   }
   await page.close();
@@ -247,11 +248,12 @@ test('global filter narrows lists', async () => {
   await page.close();
 });
 
-test('record figures come from the data and shuffle', async () => {
+test('record figures come from the data', async () => {
   const { page } = await open();
-  assert.equal(await page.locator('#records li').count(), records(snapshot).length);
-  await page.click('#shuffle');
-  assert.equal(await page.locator('#records li.lit').count(), 1);
+  const texts = await page.$$eval('#records li', (items) => items.map((li) => li.textContent));
+  const expected = records(snapshot);
+  assert.equal(texts.length, expected.length);
+  for (const r of expected) assert.ok(texts.some((t) => t.includes(r.text)), r.text);
   await page.close();
 });
 
@@ -302,20 +304,85 @@ test('a lens in the URL is applied on load and hides empty chapters', async () =
   await page.close();
 });
 
-test('theme toggle flips the color scheme', async () => {
+test('the page follows the color scheme of the system', async () => {
   const { page } = await open();
-  const initial = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  await page.click('#theme');
-  assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), initial);
+  const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.emulateMedia({ colorScheme: 'light' });
+  const light = await paper();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  assert.notEqual(await paper(), light);
   await page.close();
 });
 
-test('figures animate in when scrolled into view', async () => {
+test('figures are complete before they scroll into view', async () => {
   const { page } = await open({ motion: 'no-preference' });
-  assert.equal(await page.locator('#strikes .fig.in').count(), 0);
+  const bars = () => page.$$eval('#strikes .chart [data-k]', (marks) => marks.map((m) => {
+    const { width, height } = m.getBBox();
+    return [getComputedStyle(m).opacity, getComputedStyle(m).transform, width, height].join(' ');
+  }));
+  const early = await bars();
+  assert.ok(early.length > 10);
   await page.locator('#strikes-chart').scrollIntoViewIfNeeded();
-  await page.waitForSelector('#strikes .fig.in');
+  await page.waitForTimeout(500);
+  assert.deepEqual(await bars(), early);
   await page.close();
+});
+
+test('a chart with uneven years shows the year under the pointer', async () => {
+  const { page } = await open();
+  const svg = page.locator('#nativity-chart svg');
+  await svg.scrollIntoViewIfNeeded();
+  const label = await svg.locator('text', { hasText: /^1900$/ }).boundingBox();
+  const box = await svg.boundingBox();
+  await page.mouse.move(label.x + (label.width / 2), box.y + 60);
+  assert.match(await page.textContent('#tip'), /1900/);
+  await page.close();
+});
+
+test('the tooltip leaves when the filter or a lens redraws the page', async () => {
+  const { page } = await open();
+  await page.click('#real-wage-chart [data-year="1980"]');
+  assert.equal(await page.isVisible('#tip'), true);
+  await page.click('#lenses button[data-lens="labor"]');
+  assert.equal(await page.isVisible('#tip'), false);
+  await page.close();
+});
+
+test('the filter opens a table with a match and closes it again', async () => {
+  const { page } = await open();
+  await page.fill('#q', 'Louisiana');
+  await page.waitForFunction(() => document.querySelector('#rtw details.hist').open);
+  assert.equal(await page.locator('#rtw-table tbody tr:visible').count(), 1);
+  assert.equal(await page.isVisible('#surplus'), false);
+  await page.fill('#q', '');
+  await page.waitForFunction(() => !document.querySelector('#rtw details.hist').open);
+  assert.equal(await page.isVisible('#surplus'), true);
+  await page.close();
+});
+
+test('a link to a section scrolls there after the data arrives', async () => {
+  const { page } = await open({ search: '#arms' });
+  await page.waitForFunction(() => Math.abs(document.querySelector('#arms').getBoundingClientRect().top) < 200);
+  await page.close();
+});
+
+test('the results of the decoder and the timeline do not move the page', async () => {
+  for (const width of [1280, 700, 390]) {
+    const { page } = await open({ width });
+    const gap = (a, b) => page.evaluate(([x, y]) => Math.round(document.querySelector(y).getBoundingClientRect().top - document.querySelector(x).getBoundingClientRect().top), [a, b]);
+    const decoder = await gap('#decoder', '#reference');
+    for (const id of ['', 'not an id', '9'.repeat(300), 'WSU100', '47-2061', 'CEU0500000032', 'JTU000000000000000JOL', '25-CA-398364']) {
+      await page.fill('#decoder-input', id);
+      assert.equal(await gap('#decoder', '#reference'), decoder, `${width} px: ${id.slice(0, 20)}`);
+    }
+    const list = await gap('#history', '#timeline-list');
+    for (const mark of ['[data-event="1"]', '[data-person="0"]', `[data-project="${AGENCIES.length - 1}"]`]) {
+      await page.locator(`#timeline-svg ${mark}`).click({ force: true });
+      assert.ok((await page.textContent('#timeline-detail')).length > 20);
+      assert.equal(await gap('#history', '#timeline-list'), list, `${width} px: ${mark}`);
+    }
+    await page.close();
+  }
 });
 
 test('on a phone a tap pins the popup near the nearest bar and it stays', async () => {
@@ -417,7 +484,7 @@ test('chart annotations stay inside their charts on a phone', async () => {
   await page.close();
 });
 
-test('sections sit in eight parts with a reading guide up front', async () => {
+test('sections sit in eleven parts with the notes near the end', async () => {
   const { page } = await open();
   const layout = await page.evaluate(() => {
     const out = {};
@@ -473,7 +540,7 @@ test('the data behind the page can be downloaded and cited', async () => {
 test('shared links get a title, description and preview image', async () => {
   const { page } = await open();
   const meta = (sel) => page.getAttribute(sel, 'content');
-  assert.equal(await meta('meta[property="og:title"]'), 'Labor & Capital in Numbers');
+  assert.equal(await meta('meta[property="og:title"]'), 'Labor and capital in numbers');
   assert.ok((await meta('meta[property="og:description"]')).length > 40);
   assert.equal(await meta('meta[property="og:url"]'), 'https://collide2954.github.io/labor-polecon/');
   assert.equal(await meta('meta[property="og:image"]'), 'https://collide2954.github.io/labor-polecon/og.png');
@@ -503,7 +570,7 @@ test('each chart is one tab stop and arrow keys step through its marks', async (
   await page.keyboard.press('Escape');
   await page.focus('#rate-chart svg');
   await page.keyboard.press('End');
-  const last = Math.max(...snapshot.nipa.A457RC.years.map(([y]) => y));
+  const last = Math.max(...series(snapshot, 'A457RC').keys());
   assert.match(await page.textContent('#tip'), new RegExp(`${last}`));
   await page.keyboard.press('ArrowLeft');
   assert.match(await page.textContent('#tip'), new RegExp(`${last - 1}`));

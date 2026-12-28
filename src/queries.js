@@ -94,6 +94,8 @@ export const BLS_SERIES = [
   s('ISU00000000031100', 2014, 'Nonfatal injury and illness cases per 100 full-time workers, private industry', 'injury'),
 ];
 
+export const BLS_TOTALS = new Set(['WSU100', 'WSU010', 'WSU001', 'WSU002', 'JTU000000000000000QUL', 'JTU000000000000000LDL']);
+
 const p = (id, item, unit) => ({ id, item, unit });
 
 export const PRICES = [
@@ -128,7 +130,7 @@ export const NIPA = {
   W332RC: n('T11400:31', 'Undistributed profits'),
   A032RC: n('T11200:1', 'National income'),
   A033RC: n('T11200:2', 'Compensation of employees'),
-  A041RC: n('T11200:9', 'Proprietors’ income'),
+  A041RC: n('T11200:9', "Proprietors' income"),
   A048RC: n('T11200:12', 'Rental income of persons'),
   A051RC: n('T11200:13', 'Corporate profits'),
   W255RC: n('T11200:18', 'Net interest and miscellaneous payments'),
@@ -277,7 +279,7 @@ export const LOBBY = [
   l(39121, 'United Food and Commercial Workers', 'labor'),
   l(19822, 'International Brotherhood of Electrical Workers', 'labor'),
   l(10217, 'Communications Workers of America', 'labor'),
-  l(22030, 'Laborers’ International Union', 'labor'),
+  l(22030, "Laborers' International Union", 'labor'),
 ];
 
 export const DFA_MEASURES = ['Net worth', 'Corporate equities and mutual fund shares', 'Unincorporated businesses', 'Real estate', 'Liabilities'];

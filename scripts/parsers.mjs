@@ -42,15 +42,17 @@ export const parseBlsText = (html) => {
 
 const ANNUAL = new Set(['M13', 'Q05', 'A01']);
 
-export const annual = (rows) => {
+export const annual = (rows, { total = false } = {}) => {
   const published = new Map();
   const months = new Map();
   for (const r of rows) {
     if (ANNUAL.has(r.period)) published.set(r.year, r.value);
     else if (/^M(0[1-9]|1[0-2])$/.test(r.period)) months.set(r.year, [...(months.get(r.year) ?? []), r.value]);
   }
-  for (const [year, list] of months) {
-    if (!published.has(year) && list.length >= 11) {
+  const end = Math.max(...months.keys());
+  const open = rows.some((r) => r.year === end && r.period === 'M12') ? null : end;
+  for (const [year, list] of total ? [] : months) {
+    if (!published.has(year) && year !== open && list.length >= 11) {
       published.set(year, Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 1000) / 1000);
     }
   }
@@ -92,7 +94,7 @@ export const parseBeaFlat = (text, codes) => {
     const code = line.slice(0, comma);
     if (!want.has(code)) continue;
     const [, period, value] = splitCsv(line.trim());
-    if (!/^\d{4}$/.test(period)) continue;
+    if (!/^\d{4}$/.test(period) || num(value) === null) continue;
     (out[code] ??= []).push([Number(period), num(value)]);
   }
   for (const list of Object.values(out)) list.sort((a, b) => a[0] - b[0]);
@@ -305,7 +307,7 @@ export const parseHomeownership = (rows) => {
   const quarters = new Map();
   let year = null;
   for (const r of rows) {
-    const y = typeof r[0] === 'number' ? r[0] : null;
+    const y = Number(/^((?:19|20)\d\d)[r\d]?$/.exec(String(r[0] ?? '').trim())?.[1]) || null;
     if (y && r.slice(1).every((c) => c === null || c === undefined)) {
       year = y;
       continue;
@@ -319,6 +321,16 @@ export const parseHomeownership = (rows) => {
     .sort((a, b) => a[0] - b[0]);
   return { columns: HOME_COLUMNS, years };
 };
+
+export const popVintages = (listing) => [...new Set([...listing.matchAll(/href="2020-(20\d\d)\/"/g)].map((m) => Number(m[1])))]
+  .sort((a, b) => b - a).slice(0, 2)
+  .map((year) => ({ year, path: `2020-${year}/national/asrh/nc-est${year}-agesex-res.csv` }));
+
+export const bdsReleases = (listing) => [...new Set([...listing.matchAll(/href="(\d{4})\/"/g)].map((m) => Number(m[1])))]
+  .sort((a, b) => b - a).slice(0, 2)
+  .map((year) => ({ year, path: `${year}/bds${year}_fz.csv` }));
+
+export const lobbyYear = (now) => now.getUTCFullYear() - (now.getUTCMonth() === 0 ? 2 : 1);
 
 export const parseAgeSex = (text) => {
   const [head, ...lines] = text.trim().split(/\r?\n/).map(splitCsv);

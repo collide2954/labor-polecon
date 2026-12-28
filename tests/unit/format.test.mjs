@@ -37,11 +37,14 @@ test('pct formats a ratio as a percentage', () => {
   assert.equal(pct(0.1234), '12.3%');
   assert.equal(pct(1), '100%');
   assert.equal(pct(0), '0%');
+  assert.equal(pct(0.000367), '0.04%');
+  assert.equal(pct(-0.021), '-2.1%');
 });
 
 test('usd and cents format dollars', () => {
   assert.equal(usd(19340000), '$19.3M');
   assert.equal(usd(13318987e6), '$13.3T');
+  assert.equal(usd(-5e9), '-$5B');
   assert.equal(cents(7.25), '$7.25');
   assert.equal(cents(0.71), '$0.71');
   assert.equal(cents(31.346), '$31.35');
@@ -59,6 +62,8 @@ test('wordy spells out large numbers', () => {
   assert.equal(wordy(13_318_987_000_000), '13.3 trillion');
   assert.equal(wordy(41_106_423), '41.1 million');
   assert.equal(wordy(9_999), '9,999');
+  assert.equal(wordy(999_999_999), '1 billion');
+  assert.equal(wordy(999_400_000), '999 million');
 });
 
 test('ordinal adds the English suffix', () => {

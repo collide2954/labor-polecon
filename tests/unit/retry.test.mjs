@@ -21,3 +21,12 @@ test('retry rethrows after the last attempt', async () => {
   }, { tries: 2, wait: 1 }), /down/);
   assert.equal(calls, 2);
 });
+
+test('retry stops at once when the error cannot pass', async () => {
+  let calls = 0;
+  await assert.rejects(retry(async () => {
+    calls += 1;
+    throw Object.assign(new Error('missing'), { status: 404 });
+  }, { tries: 5, wait: 1, again: (error) => error.status !== 404 }), /missing/);
+  assert.equal(calls, 1);
+});

@@ -22,6 +22,9 @@ import {
   latestLocationReport,
   parseLocationReport,
   lobbyingDollars,
+  popVintages,
+  bdsReleases,
+  lobbyYear,
   toModule,
 } from '../../scripts/parsers.mjs';
 
@@ -93,6 +96,17 @@ test('annual prefers published annual values and averages complete years otherwi
   assert.deepEqual(annual([...months(2024, 12, 1), ...months(2025, 11, 1), ...months(2026, 9, 1)]), [[2024, 6.5], [2025, 6]]);
 });
 
+test('annual leaves out the running year, and does not average a yearly total', () => {
+  const months = (year, list) => list.map((m) => ({ year, period: `M${String(m).padStart(2, '0')}`, value: m }));
+  const eleven = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  assert.deepEqual(annual(months(2026, eleven)), []);
+  assert.deepEqual(annual(months(2026, [...eleven, 12])), [[2026, 6.5]]);
+  const gap = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12];
+  assert.deepEqual(annual([...months(2025, gap), ...months(2026, eleven)]), [[2025, 6.182]]);
+  const rows = [{ year: 2024, period: 'M13', value: 31 }, ...months(2025, [...eleven, 12]), ...months(2026, [1])];
+  assert.deepEqual(annual(rows, { total: true }), [[2024, 31]]);
+});
+
 test('latest returns the last monthly or quarterly value', () => {
   assert.deepEqual(latest(parseBlsText(BLS).CEU0500000008.rows), { year: 2025, period: 'M01', value: 31.1 });
   assert.equal(latest([{ year: 2024, period: 'A01', value: 1 }]), null);
@@ -106,6 +120,7 @@ test('splitCsv honours quoted commas', () => {
 test('parseBeaFlat keeps only the wanted series as year pairs', () => {
   const text = '%SeriesCode,Period,Value\nA460RC,2024,"8,453,183"\nA460RC,2025,"8,811,794"\nW326RC,2025,"-1,200"\nZZZ,2025,"1"\nA460RC,2025Q1,"1"\n';
   assert.deepEqual(parseBeaFlat(text, ['A460RC', 'W326RC']), { A460RC: [[2024, 8453183], [2025, 8811794]], W326RC: [[2025, -1200]] });
+  assert.deepEqual(parseBeaFlat('A460RC,2024,"5"\nA460RC,2025,"---"\n', ['A460RC']), { A460RC: [[2024, 5]] });
 });
 
 test('parseRegister maps codes to labels and table lines', () => {
@@ -229,6 +244,34 @@ test('parseHomeownership averages the quarters of complete years', () => {
   assert.deepEqual(out.columns, ['U.S.', 'Non-Hispanic White Alone', 'Black Alone', 'Hispanic (of any race)']);
   assert.deepEqual(out.years.map((r) => r[0]), [1994]);
   assert.deepEqual(out.years[0].map((v) => Number(v.toFixed(3))), [1994, 64, 70, 42.5, 41.175]);
+});
+
+test('parseHomeownership reads years with a footnote mark', () => {
+  const quarters = ['1st', '2nd', '3rd', '4th'].map((q) => [q, 68, 75, 47, 1, 1, 47]);
+  const rows = [
+    ['Year and Quarter', 'U.S.', 'Non-Hispanic White Alone', 'Black Alone', 'All Other Races', null, 'Hispanic (of any race)'],
+    [2001], ...quarters, ['2002r'], ...quarters, ['20033'], ...quarters,
+    ['3 Beginning in 2003, the question on race changed.'],
+  ];
+  assert.deepEqual(parseHomeownership(rows).years.map((r) => r[0]), [2001, 2002, 2003]);
+});
+
+test('popVintages and bdsReleases list the newest release and the one before it', () => {
+  const listing = ['2020-2024', '2020-2026', '2010-2020', '2020-2025'].map((y) => `<a href="${y}/">${y}/</a>`).join('');
+  assert.deepEqual(popVintages(listing), [
+    { year: 2026, path: '2020-2026/national/asrh/nc-est2026-agesex-res.csv' },
+    { year: 2025, path: '2020-2025/national/asrh/nc-est2025-agesex-res.csv' },
+  ]);
+  assert.deepEqual(bdsReleases('<a href="2022/">2022/</a><a href="2023/">2023/</a><a href="notes/">notes/</a>'), [
+    { year: 2023, path: '2023/bds2023_fz.csv' },
+    { year: 2022, path: '2022/bds2022_fz.csv' },
+  ]);
+});
+
+test('lobbyYear is the last year with all four quarterly reports filed', () => {
+  assert.equal(lobbyYear(new Date('2027-01-03T06:17:00Z')), 2025);
+  assert.equal(lobbyYear(new Date('2027-02-07T06:17:00Z')), 2026);
+  assert.equal(lobbyYear(new Date('2026-12-27T06:17:00Z')), 2025);
 });
 
 test('parseAgeSex sums both sexes by single year of age for the latest estimate', () => {

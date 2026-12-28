@@ -1,5 +1,5 @@
 import {
-  exact, compact, niceTicks, scaleLinear, scaleLog, logTicks, labelStep, waffle as waffleCells,
+  exact, compact, pct, niceTicks, scaleLinear, scaleLog, logTicks, labelStep, nearestIndex, waffle as waffleCells,
   stack, zoomDomain, panDomain, easeOut, spread,
 } from './lib.js';
 
@@ -55,7 +55,7 @@ const place = (node, pageX, pageY) => {
 export const tip = {
   show(lines, pageX, pageY, pinned = false) {
     const node = tipNode();
-    const close = pinned ? html('button', { type: 'button', class: 'tip-close', 'aria-label': 'Close' }, '×') : null;
+    const close = pinned ? html('button', { type: 'button', class: 'tip-close' }, 'Close') : null;
     close?.addEventListener('click', () => tip.hide());
     node.replaceChildren(...lines, ...(close ? [close] : []));
     node.hidden = false;
@@ -85,7 +85,7 @@ const installGlobal = () => {
   });
 };
 
-const tipLink = (href, text) => html('a', { href, target: '_blank', rel: 'noopener' }, `${text ?? 'Open the source'} ↗`);
+const tipLink = (href, text) => html('a', { href, target: '_blank', rel: 'noopener' }, text ?? 'Open the source');
 
 export const tipLines = (value, label, ...extra) => [
   html('b', {}, value),
@@ -187,6 +187,7 @@ const hover = (root, lookup, { axis, steps } = {}) => {
     showAt(cursor, tip.pinned);
   });
   root.addEventListener('focus', () => {
+    if (!root.matches(':focus-visible')) return;
     cursor = Math.max(cursor, 0);
     if (!tip.pinned) showAt(cursor, false);
   });
@@ -197,16 +198,8 @@ const hover = (root, lookup, { axis, steps } = {}) => {
 
 const widthOf = (mount) => Math.round(Math.min(Math.max(mount.clientWidth || 800, 280), 1120));
 
-const measureLines = (svg) => {
-  for (const path of svg.querySelectorAll('.line')) {
-    const len = Math.ceil(path.getTotalLength ? path.getTotalLength() : 2000);
-    path.style.setProperty('--len', `${len}`);
-  }
-};
-
 const mountSvg = (mount, svg, ...before) => {
   mount.replaceChildren(...before, svg);
-  measureLines(svg);
   return svg;
 };
 
@@ -249,7 +242,6 @@ export const columns = ({
       d: barPath(xAt(i), y(value(r)), bw, Math.max(0, H - B - y(value(r)))),
       [`data-${attr}`]: key(r),
       'data-k': i,
-      style: `--i:${i}`,
     })),
     overlay ? rows.map((r, i) => el('path', {
       class: 'bar2',
@@ -306,8 +298,8 @@ export const dotplot = ({
     const content = [
       el('rect', { class: 'row-hit', x: 0, y: -lay.rowH / 2, width: W, height: lay.rowH }),
       el('text', { class: 'lab', x: 0, y: lay.labelY }, r.label),
-      el('line', { class: 'stem', x1: L, x2: at(r.value), y1: lay.markY, y2: lay.markY, style: `--i:${i}` }),
-      el('circle', { class: `dot${r.hi ? ' hi' : ''}`, cx: at(r.value), cy: lay.markY, r: 4.5, style: `--i:${i}` }),
+      el('line', { class: 'stem', x1: L, x2: at(r.value), y1: lay.markY, y2: lay.markY }),
+      el('circle', { class: `dot${r.hi ? ' hi' : ''}`, cx: at(r.value), cy: lay.markY, r: 4.5 }),
       el('text', { x: at(r.value) + 9, y: lay.markY + 4 }, format(r.value)),
     ];
     return el('g', {
@@ -367,9 +359,9 @@ export const stackedArea = ({
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': aria },
     ticks.map((t) => el('g', {},
       el('line', { class: t === 0 ? 'base' : 'grid', x1: L, x2: W - R, y1: y(t), y2: y(t) }),
-      el('text', { x: L - 8, y: y(t) + 4, 'text-anchor': 'end' }, compact(t)))),
+      el('text', { x: L - 8, y: y(t) + 4, 'text-anchor': 'end' }, max ? `${t}%` : compact(t)))),
     layers.map((layer, i) => el('path', {
-      class: 'area', 'data-key': layer.key, d: area(layer.points), style: `fill:${series[i].color};--i:${i * 8}`,
+      class: 'area', 'data-key': layer.key, d: area(layer.points), style: `fill:${series[i].color}`,
     })),
     years.map((yr) => (yr % step === 0 ? el('text', { x: x(yr), y: H - 6, 'text-anchor': 'middle' }, yr) : null)),
     cross,
@@ -378,14 +370,15 @@ export const stackedArea = ({
   hover(svg, (k, event) => {
     const box = svg.getBoundingClientRect();
     const px = ((event.clientX ?? box.left + box.width / 2) - box.left) * (W / box.width);
-    const i = event.index ?? Math.max(0, Math.min(years.length - 1, Math.round(((px - L) / (W - L - R)) * (years.length - 1))));
+    const i = event.index ?? nearestIndex(years.map(x), px);
     cross.setAttribute('x1', x(years[i]));
     cross.setAttribute('x2', x(years[i]));
     cross.setAttribute('visibility', 'visible');
     return [
-      html('b', {}, `${years[i]}: ${format(totals[i])}`),
+      html('b', {}, String(years[i])),
+      max ? null : html('span', {}, `Total ${format(totals[i])}`),
       ...[...series].reverse().map((s) => html('span', {}, html('i', { style: `background:${s.color}` }), `${s.label} ${format(rows[i][s.key])}`)),
-    ];
+    ].filter(Boolean);
   }, { steps: years.length });
   return mountSvg(mount, svg, legend);
 };
@@ -421,6 +414,7 @@ export const miniArea = ({
 
 export const waffle = ({ mount, parts, aria, format = exact }) => {
   const total = parts.reduce((n, p) => n + p.value, 0);
+  const part = (p) => pct(total ? p.value / total : 0);
   const cells = waffleCells(parts.map((p, i) => ({ key: i, value: p.value })));
   const side = Math.min(widthOf(mount), 300) / 10;
   const gap = 2;
@@ -432,16 +426,15 @@ export const waffle = ({ mount, parts, aria, format = exact }) => {
       width: side - gap,
       height: side - gap,
       'data-k': k,
-      style: `--i:${n}`,
     })),
     parts.map((p, i) => el('rect', { class: `cell k${i}`, width: 0, height: 0 })));
   hover(svg, (k) => {
     const p = parts[Number(k)];
-    return tipLines(`${((p.value / total) * 100).toFixed(1)}%`, p.label, format(p.value));
+    return tipLines(part(p), p.label, format && format(p.value));
   });
   const legend = html('ul', { class: 'legend' }, parts.map((p, i) => html('li', {},
     html('i', { class: `sw k${i}` }),
-    `${p.label} ${((p.value / total) * 100).toFixed(1)}%`)));
+    `${p.label} ${part(p)}`)));
   mount.replaceChildren(svg, legend);
   for (const [i, sw] of [...legend.querySelectorAll('.sw')].entries()) {
     sw.style.background = getComputedStyle(svg.querySelector(`.k${i}`) ?? svg).fill;
@@ -449,16 +442,21 @@ export const waffle = ({ mount, parts, aria, format = exact }) => {
   return svg;
 };
 
+const yearTicks = (from, to, step) => {
+  const first = Math.ceil(from / step) * step;
+  return Array.from({ length: Math.max(0, Math.floor((to - first) / step) + 1) }, (_, i) => first + i * step);
+};
+
 export const lines = ({
   mount, series, aria, describe, annotations = [], scale = 'log', yFormat = compact, height = 300, labelW = 92, logStep = 3,
 }) => {
   const W = widthOf(mount);
   const L = 46;
-  const R = labelW;
+  const xs = [...new Set(series.flatMap((s) => s.rows.map((r) => r.x)))].sort((a, b) => a - b);
+  const R = Math.max(labelW, ...series.filter((s) => s.label && s.rows.at(-1).x === xs.at(-1)).map((s) => s.label.length * 6.2 + 14));
   const T = 16 + annotations.length * 18;
   const B = 24;
   const H = height;
-  const xs = [...new Set(series.flatMap((s) => s.rows.map((r) => r.x)))].sort((a, b) => a - b);
   const log = scale === 'log';
   const all = series.flatMap((s) => s.rows.map((r) => r.y));
   const ys = all.filter((v) => v > 0);
@@ -473,17 +471,18 @@ export const lines = ({
   const ticks = log ? logTicks(lo, hi).filter((t) => Math.round(Math.log10(t)) % logStep === 0) : [...down, ...up];
   const dx = xs.length > 1 ? Math.min(...xs.slice(1).map((v, k) => v - xs[k])) : 1;
   const step = labelStep(Math.round((xs.at(-1) - xs[0]) / dx) + 1, W - L - R, 40);
-  const labelY = spread(series.map((s) => y(s.rows.at(-1).y)), 14, T, H - B);
+  const named = series.filter((s) => s.label);
+  const labelY = spread(named.map((s) => y(s.rows.at(-1).y)), 14, T, H - B);
   const cross = el('line', { class: 'cross', y1: T, y2: H - B, x1: 0, x2: 0, visibility: 'hidden' });
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': aria },
     ticks.map((t) => el('g', {},
       el('line', { class: t === 0 && lo < 0 ? 'base' : 'grid', x1: L, x2: W - R, y1: y(t), y2: y(t) }),
       el('text', { x: L - 8, y: y(t) + 4, 'text-anchor': 'end' }, yFormat(t)))),
     el('line', { class: 'base', x1: L, x2: W - R, y1: H - B, y2: H - B }),
-    xs.map((v) => (v % (step * dx) === 0 ? el('text', { x: x(v), y: H - 6, 'text-anchor': 'middle' }, v) : null)),
-    series.map((s, n) => {
+    yearTicks(xs[0], xs.at(-1), step * dx).map((v) => el('text', { x: x(v), y: H - 6, 'text-anchor': 'middle' }, v)),
+    series.map((s) => {
       const last = s.rows.at(-1);
-      const ly = labelY[n];
+      const ly = s.label ? labelY[named.indexOf(s)] : y(last.y);
       const moved = Math.abs(ly - y(last.y)) > 2;
       return el('g', {},
         el('path', { class: `line${s.alt ? ' alt' : ''}${s.cls ? ` ${s.cls}` : ''}`, d: `M${s.rows.filter((r) => !log || r.y > 0).map((r) => `${x(r.x).toFixed(1)},${y(r.y).toFixed(1)}`).join('L')}`, style: s.color ? `stroke:${s.color}` : null }),
@@ -504,7 +503,7 @@ export const lines = ({
   hover(svg, (k, event) => {
     const box = svg.getBoundingClientRect();
     const px = ((event.clientX ?? box.left + box.width / 2) - box.left) * (W / box.width);
-    const i = event.index ?? Math.max(0, Math.min(xs.length - 1, Math.round(((px - L) / (W - L - R)) * (xs.length - 1))));
+    const i = event.index ?? nearestIndex(xs.map(x), px);
     cross.setAttribute('x1', x(xs[i]));
     cross.setAttribute('x2', x(xs[i]));
     cross.setAttribute('visibility', 'visible');
@@ -557,7 +556,6 @@ export const timeline = ({ mount, events, people, projects, limits, onSelect, on
           cx: x(v),
           cy: laneY[e.org],
           r: on ? 7 : 5,
-          style: `--i:${i}`,
           visibility: visible(v) ? 'visible' : 'hidden',
         });
       }),
@@ -573,8 +571,7 @@ export const timeline = ({ mount, events, people, projects, limits, onSelect, on
           y: (p.org === 'AFL' ? lanes.afl : lanes.dol) - 7,
           width: Math.max(2, Math.abs(x1 - x0) - 2),
           height: 14,
-          style: `--i:${i * 4}`,
-          visibility: p.to !== null && p.to < domain[0] ? 'hidden' : 'visible',
+          visibility: p.from > domain[1] || (p.to !== null && p.to < domain[0]) ? 'hidden' : 'visible',
         });
       }),
       projects.map((p, i) => {
@@ -587,7 +584,6 @@ export const timeline = ({ mount, events, people, projects, limits, onSelect, on
             'data-project': i,
             'data-k': `project:${i}`,
             d: `M${cx},${cy - 7}L${cx + 7},${cy}L${cx},${cy + 7}L${cx - 7},${cy}Z`,
-            style: `--i:${i * 4}`,
           }),
           span <= 70 ? el('text', { class: 'tl-lab', x: cx, y: cy + 22, 'text-anchor': 'middle' }, p.name) : null);
       }),
@@ -696,48 +692,11 @@ export const timeline = ({ mount, events, people, projects, limits, onSelect, on
   };
 };
 
-export const observeFigures = () => {
-  const figs = [...document.querySelectorAll('.fig')];
-  if (reduced() || !('IntersectionObserver' in window)) {
-    figs.forEach((f) => f.classList.add('in'));
-    return;
-  }
-  const io = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('in');
-        io.unobserve(entry.target);
-      }
-    }
-  }, { threshold: 0.15 });
-  figs.forEach((f) => io.observe(f));
-};
-
-export const countUp = (node, value, format = exact) => {
-  if (reduced() || !('IntersectionObserver' in window)) {
-    node.textContent = format(value);
-    return;
-  }
-  node.textContent = format(0);
-  const io = new IntersectionObserver((entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return;
-    io.disconnect();
-    const t0 = performance.now();
-    const tick = (now) => {
-      const t = Math.min(1, (now - t0) / 1500);
-      node.textContent = format(Math.round(value * easeOut(t)));
-      if (t < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
-  io.observe(node);
-};
-
 export const dumbbell = ({
   mount, rows, years, describe, aria, format = compact, tickFormat = compact,
 }) => {
   const W = widthOf(mount);
-  const R = 60;
+  const R = 84;
   const T = 22;
   const lay = rowLayout(rows, Math.min(170, Math.max(96, W * 0.3)), 24);
   const { L, rowH } = lay;
@@ -747,20 +706,22 @@ export const dumbbell = ({
   const hi = 10 ** Math.ceil(Math.log10(Math.max(...values)));
   const x = scaleLog([lo, hi], [L, W - R]);
   const ticks = logTicks(lo, hi);
+  const at = (v) => (v > 0 ? x(v) : L);
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': aria },
     ticks.map((t) => el('g', {},
       el('line', { class: 'grid', x1: x(t), x2: x(t), y1: T - 6, y2: H }),
       el('text', { x: x(t), y: 10, 'text-anchor': 'middle' }, tickFormat(t)))),
+    el('text', { class: 'lab', x: W, y: 10, 'text-anchor': 'end' }, String(years[1])),
     el('g', { class: lay.cls }, rows.map((r, i) => {
       const mid = T + i * rowH + rowH / 2;
       const y = mid + lay.markY;
       return el('g', { 'data-row': r.key, 'data-k': i },
         el('rect', { class: 'row-hit', x: 0, y: mid - rowH / 2, width: W, height: rowH }),
         el('text', { class: 'lab', x: 0, y: mid + lay.labelY }, r.label),
-        el('line', { class: 'stem', x1: x(r.a), x2: x(r.b), y1: y, y2: y, style: `--i:${i}` }),
-        el('circle', { class: 'dot then', cx: x(r.a), cy: y, r: 4, style: `--i:${i}` }),
-        el('circle', { class: 'dot hi', cx: x(r.b), cy: y, r: 4.5, style: `--i:${i}` }),
-        el('text', { x: Math.max(x(r.a), x(r.b)) + 9, y: y + 4 }, format(r.b)));
+        el('line', { class: 'stem', x1: at(r.a), x2: at(r.b), y1: y, y2: y }),
+        el('circle', { class: 'dot then', cx: at(r.a), cy: y, r: 4 }),
+        el('circle', { class: 'dot hi', cx: at(r.b), cy: y, r: 4.5 }),
+        el('text', { x: W, y: y + 4, 'text-anchor': 'end' }, format(r.b)));
     })));
   hover(svg, (k) => describe(rows[Number(k)]));
   const legend = html('ul', { class: 'legend' },
@@ -794,8 +755,8 @@ export const splitBars = ({
       return el('g', { 'data-row': r.key, 'data-k': i, 'data-rank': i },
         el('rect', { class: 'row-hit', x: 0, y: mid - rowH / 2, width: W, height: rowH }),
         el('text', { class: 'lab', x: 0, y: mid + lay.labelY }, r.label),
-        el('rect', { class: 'seg', x: L, y: y - bh / 2, width: Math.max(0, x(r.a) - L), height: bh, style: `--i:${i}` }),
-        el('rect', { class: 'seg alt', x: x(r.a), y: y - bh / 2, width: Math.max(0, x(r.a + r.b) - x(r.a)), height: bh, style: `--i:${i}` }),
+        el('rect', { class: 'seg', x: L, y: y - bh / 2, width: Math.max(0, x(r.a) - L), height: bh }),
+        el('rect', { class: 'seg alt', x: x(r.a), y: y - bh / 2, width: Math.max(0, x(r.a + r.b) - x(r.a)), height: bh }),
         x(r.a) - L > 34 ? el('text', { class: 'seg-lab', x: L + 6, y: y + 4 }, format(r.a)) : null,
         x(r.a + r.b) - x(r.a) > 34 ? el('text', { class: 'seg-lab', x: x(r.a + r.b) - 6, y: y + 4, 'text-anchor': 'end' }, format(r.b)) : null);
     })));
